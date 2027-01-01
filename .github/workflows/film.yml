@@ -1,0 +1,31 @@
+name: Film
+on:
+  push:
+    branches: [film/trailer]
+permissions:
+  contents: read
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        cut: [0, 1, 2, 3]
+        shape: [{ name: wide, w: 1920, h: 1080 }, { name: tall, w: 1080, h: 1620 }]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:web
+      - run: |
+          (cd release/web && python3 -m http.server 5212 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          cd film && node film.mjs ${{ matrix.shape.name }} ${{ matrix.shape.w }} ${{ matrix.shape.h }} ${{ matrix.cut }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: film-${{ matrix.shape.name }}-${{ matrix.cut }}
+          path: film/film2-*
+          retention-days: 7
