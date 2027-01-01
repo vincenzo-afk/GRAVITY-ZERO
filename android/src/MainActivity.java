@@ -1,6 +1,7 @@
 package io.github.vincenzoafk.gravityzero;
 
 import android.app.Activity;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -39,7 +40,8 @@ public class MainActivity extends Activity {
     s.setTextZoom(100);
     web.setWebViewClient(new Files());
     setContentView(web);
-    web.loadUrl("https://" + HOST + "/index.html");
+    boolean touch = getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
+    web.loadUrl("https://" + HOST + "/index.html" + (touch ? "?touch" : ""));
   }
 
   private class Files extends WebViewClient {
