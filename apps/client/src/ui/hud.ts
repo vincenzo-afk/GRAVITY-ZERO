@@ -35,6 +35,11 @@ class Text {
 
 const ahead = makeProjection().frame;
 
+/** Plays a short movement on a node. Skipped for players who asked for a calmer picture. */
+function play(node: HTMLElement, frames: Keyframe[], duration: number) {
+  if (!settings.comfort) node.animate(frames, { duration, easing: 'cubic-bezier(.16,1,.3,1)' });
+}
+
 export class Hud {
   private t: Record<
     | 'speed'
@@ -62,6 +67,9 @@ export class Hud {
   private mapPts: [number, number][] = [];
   private callBox: HTMLElement;
   private flashUntil = 0;
+  private place = 0;
+  private lit = -1;
+  private wasHot = false;
   private mapTick = 0;
   private course = el('canvas', { width: 220, height: 220 });
 
@@ -202,9 +210,12 @@ export class Hud {
   flash(text: string, seconds = 1.6, tone = '') {
     this.t.flash.set(text);
     this.t.flash.node.dataset.tone = tone;
-    this.t.flash.node.classList.remove('on');
-    void this.t.flash.node.offsetWidth;
     this.t.flash.node.classList.add('on');
+    play(
+      this.t.flash.node,
+      [{ opacity: 0, transform: 'translateY(.5em)', letterSpacing: '.12em' }, { opacity: 1 }],
+      320,
+    );
     this.flashUntil = performance.now() + seconds * 1000;
   }
 
@@ -227,7 +238,11 @@ export class Hud {
     const t = this.t;
     t.speed.set(String(Math.round(car.speed * 3.6)));
     this.boost.style.transform = `scaleX(${car.boostTank.toFixed(3)})`;
-    this.boost.classList.toggle('hot', car.boosting);
+    if (car.boosting !== this.wasHot) {
+      this.wasHot = car.boosting;
+      this.boost.classList.toggle('hot', car.boosting);
+      if (car.boosting) play(t.speed.node, [{ color: '#fff3c4', textShadow: '0 0 .35em #ffb340' }, {}], 700);
+    }
 
     const laps = me.progress.laps;
     const time = Math.max(0, me.progress.finished ? me.progress.finishTime : sim.time);
@@ -242,14 +257,32 @@ export class Hud {
     const last = me.progress.lapTimes.at(-1);
     t.split.set(`${last ? `Last ${formatTime(last)}   ` : ''}${s.best ? `Best ${formatTime(s.best)}` : ''}`);
     if (s.mode === 'race') {
-      t.pos.set(ordinal(sim.order().indexOf(me) + 1));
+      const place = sim.order().indexOf(me) + 1;
+      if (place !== this.place) {
+        // Comes up from below when a place is won and down from above when one is lost.
+        if (this.place && sim.time > 1)
+          play(
+            t.pos.node,
+            [
+              {
+                transform: `translateY(${place < this.place ? 0.45 : -0.45}em)`,
+                color: place < this.place ? 'var(--good)' : 'var(--red)',
+              },
+              {},
+            ],
+            600,
+          );
+        this.place = place;
+      }
+      t.pos.set(ordinal(place));
       t.posTotal.set(`of ${sim.racers.length}`);
       t.gap.set(this.gap(s));
     }
 
-    const lit = car.energy.fraction * this.cells.length;
+    const lit = Math.ceil(car.energy.fraction * this.cells.length);
     const cost = GRAVITY.shiftEnergyCost / GRAVITY.energyCapacity;
-    this.cells.forEach((c, i) => c.classList.toggle('on', i < lit));
+    if (lit !== this.lit) this.cells.forEach((c, i) => c.classList.toggle('on', i < lit));
+    this.lit = lit;
     this.dial.classList.toggle('dry', !car.energy.infinite && car.energy.fraction < cost);
     const dx = -car.gravityUp.dot(car.right);
     const dy = -car.gravityUp.dot(car.up);
@@ -362,7 +395,20 @@ export class Hud {
 
   onSay: () => void = () => {};
   private wrong = 0;
+  private count = '';
   countdown(text: string) {
+    if (text === this.count) return;
+    this.count = text;
     this.t.big.set(text);
+    if (text)
+      play(
+        this.t.big.node,
+        [
+          { opacity: 0, transform: 'scale(1.7)' },
+          { opacity: 1, transform: 'scale(1)', offset: 0.45 },
+          { transform: text === 'Go' ? 'scale(1.12)' : 'scale(.97)' },
+        ],
+        800,
+      );
   }
 }
