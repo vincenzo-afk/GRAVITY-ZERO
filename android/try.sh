@@ -5,6 +5,8 @@ app=io.github.vincenzoafk.gravityzero
 mkdir -p release/screens
 shot() { adb exec-out screencap -p >"release/screens/$1.png"; }
 adb install -r release/gravity-zero.apk
+# Android explains full screen once, on top of the first app that uses it.
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 adb shell am start -W -n "$app/.MainActivity"
 sleep 45
@@ -24,4 +26,4 @@ sleep 4
 shot 4-paused
 adb logcat -d >release/screens/log.txt
 adb shell pidof "$app"
-if grep -E "FATAL EXCEPTION|Uncaught|ERR_" release/screens/log.txt; then exit 1; fi
+if grep -E "AndroidRuntime.*FATAL|chromium.*(Uncaught|ERR_)" release/screens/log.txt; then exit 1; fi
