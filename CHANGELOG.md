@@ -11,6 +11,8 @@ First public release.
 - Multiplayer for up to six when run with the included server
 - A portal build for game sites, without multiplayer, as those sites only host files
 - A separate CrazyGames build with their SDK: gameplay and loading events, ads between races and account saves
+- A web version on GitHub Pages that can be installed and played offline
+- An Android app
 
 ### Fixed
 
