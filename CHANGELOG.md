@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New versions go to itch.io automatically
+
 ## 1.0.0, 1 January 2027
 
 First public release.
