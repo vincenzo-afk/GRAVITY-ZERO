@@ -1,0 +1,10 @@
+{
+  "name": "GRAVITY ZERO",
+  "short_name": "Gravity Zero",
+  "start_url": ".",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b0e13",
+  "theme_color": "#0b0e13",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
