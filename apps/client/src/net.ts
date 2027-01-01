@@ -11,7 +11,7 @@ export interface Start {
 }
 
 /** Game portals only host files, so builds for them have no race server to talk to. */
-export const multiplayer = import.meta.env.MODE !== 'portal';
+export const multiplayer = !['portal', 'crazygames'].includes(import.meta.env.MODE);
 
 /** One connection to a race server, and the clock shared with it. */
 export class Online {
