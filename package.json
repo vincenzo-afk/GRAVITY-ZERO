@@ -10,6 +10,8 @@
     "build": "pnpm --filter @gz/client build",
     "build:web": "pnpm --filter @gz/client exec vite build --mode portal --outDir ../../release/web --emptyOutDir",
     "package:web": "pnpm build:web && tsx tools/zip.ts release/web release/gravity-zero-web.zip",
+    "build:crazygames": "pnpm --filter @gz/client exec vite build --mode crazygames --outDir ../../release/crazygames --emptyOutDir",
+    "package:crazygames": "pnpm build:crazygames && tsx tools/zip.ts release/crazygames release/gravity-zero-crazygames.zip",
     "play": "pnpm build && tsx server/main.ts",
     "phone": "pnpm play",
     "falls": "tsx tools/falls.ts",

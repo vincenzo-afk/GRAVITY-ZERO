@@ -9,7 +9,25 @@ export default defineConfig(({ mode }) => ({
       // Inside a portal's frame the game cannot be installed as an app, so it needs no manifest.
       name: 'portal-page',
       transformIndexHtml: (html) =>
-        mode === 'portal' ? html.replace(/\s*<link rel="manifest"[^>]*>/, '') : html,
+        mode !== 'production' && mode !== 'development'
+          ? html.replace(/\s*<link rel="manifest"[^>]*>/, '')
+          : html,
+    },
+    {
+      // Only the CrazyGames build loads their SDK, and only it uses the entry file that talks to it.
+      name: 'crazygames-page',
+      transformIndexHtml: {
+        order: 'pre',
+        handler: (html) =>
+          mode === 'crazygames'
+            ? html
+                .replace(
+                  '<title>',
+                  '<script id="crazygames-sdk" async src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>\n    <title>',
+                )
+                .replace('/src/main.ts', '/src/crazygames.ts')
+            : html,
+      },
     },
     {
       // Multiplayer works in development too, on the same port as the page.
