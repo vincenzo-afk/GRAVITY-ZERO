@@ -43,6 +43,7 @@ pnpm dev          # then open the address it prints
 | `pnpm typecheck`, `pnpm lint`               | Static checks                                         |
 | `pnpm build`                                | Static site in `apps/client/dist`                     |
 | `pnpm package:web`                          | Zip for game sites, in `release/`                     |
+| `pnpm package:crazygames`                   | The same with the CrazyGames SDK, for that site only  |
 | `pnpm play`                                 | Builds, then serves the game and its races            |
 | `pnpm falls`                                | Drives carelessly and lists every fall by cause       |
 | `pnpm track:report`                         | Arc radius, twist and clearance for each track        |

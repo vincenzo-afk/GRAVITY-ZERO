@@ -1,6 +1,7 @@
 import { defaultStyle, sanitizeStyle, VEHICLES, type CraftStyle } from '@gz/config';
 import { readCareer, type Cup, type GhostLap } from '@gz/game-core';
 import { seedOf, type TrackId } from '@gz/tracks';
+import { portal } from './portal';
 
 export type Action =
   | 'accelerate'
@@ -89,14 +90,14 @@ const defaults = (): Settings => ({
 // Storage can be blocked or full; the game must still run without it.
 function read<T>(key: string): T | null {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? 'null') as T | null;
+    return JSON.parse(portal.store.get(key) ?? 'null') as T | null;
   } catch {
     return null;
   }
 }
 function savedKeys(): string[] {
   try {
-    return Object.keys(localStorage);
+    return portal.store.keys();
   } catch {
     return [];
   }
@@ -106,7 +107,7 @@ export const records = { enabled: true };
 
 function write(key: string, value: unknown) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    portal.store.set(key, JSON.stringify(value));
   } catch {
     /* Records simply will not persist. */
   }
@@ -128,13 +129,20 @@ export interface Records {
   race?: number;
   rush?: number;
 }
-export const getRecords = (track: string) => read<Records>(`gz.rec.${track}`) ?? {};
+/** Kept in memory, as the HUD asks for them on every frame. */
+const known = new Map<string, Records>();
+export function getRecords(track: string): Records {
+  let r = known.get(track);
+  if (!r) known.set(track, (r = read<Records>(`gz.rec.${track}`) ?? {}));
+  return r;
+}
 /** Stores the time if it beats the record; returns whether it did. */
 export function submit(track: string, kind: keyof Records, time: number): boolean {
-  const r = getRecords(track);
+  const r = { ...getRecords(track) };
   if ((r[kind] ?? Infinity) <= time) return false;
   r[kind] = time;
   if (!records.enabled) return true;
+  known.set(track, r);
   write(`gz.rec.${track}`, r);
   return true;
 }
@@ -161,7 +169,7 @@ export const saveGhost = (track: string, g: GhostLap) => {
   // Ghosts are large and random maps endless, so only the latest random one is kept.
   if (track.startsWith('random-'))
     for (const k of savedKeys())
-      if (k.startsWith('gz.ghost.random-') && k !== `gz.ghost.${track}`) localStorage.removeItem(k);
+      if (k.startsWith('gz.ghost.random-') && k !== `gz.ghost.${track}`) portal.store.remove(k);
   write(`gz.ghost.${track}`, g);
 };
 

@@ -1,4 +1,5 @@
 import { settings, keyName } from '../settings';
+import { portal } from '../portal';
 import { device } from '../device';
 
 const box = document.getElementById('load')!;
@@ -26,6 +27,7 @@ let shown = performance.now();
 /** The page with the game's name that covers the screen while something is being built. */
 export const loading = {
   show(title = '') {
+    portal.loading(true);
     const t = tips();
     at('.for').textContent = title;
     at('.tip').textContent = t[Math.floor(Math.random() * t.length)];
@@ -50,10 +52,12 @@ export const loading = {
     if (left > 0) await new Promise((ok) => setTimeout(ok, left));
   },
   hide() {
+    portal.loading(false);
     box.classList.add('off');
     setTimeout(() => box.classList.contains('off') && (box.hidden = true), 350);
   },
   fail(text: string) {
+    portal.loading(false);
     box.hidden = false;
     box.classList.remove('off');
     at('.bar').hidden = true;

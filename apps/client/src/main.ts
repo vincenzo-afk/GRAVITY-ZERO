@@ -20,10 +20,21 @@ import { ChaseCamera } from './camera/chase';
 import { device, gpu } from './device';
 import { InputManager } from './input/input';
 import { multiplayer, Online, type Start } from './net';
+import { portal } from './portal';
 import { Renderer } from './rendering/renderer';
 import { standing } from './rendering/world';
 import { Session, type Outcome } from './session';
-import { career, getCup, getRecords, raced, records, saveCareer, saveCup, settings } from './settings';
+import {
+  career,
+  getCup,
+  getRecords,
+  keyName,
+  raced,
+  records,
+  saveCareer,
+  saveCup,
+  settings,
+} from './settings';
 import { cupScreen } from './ui/career';
 import { garage } from './ui/garage';
 import { loading } from './ui/loading';
@@ -44,6 +55,7 @@ async function boot() {
   const renderer = new Renderer(canvas);
   const chase = new ChaseCamera();
   const audio = new AudioEngine();
+  portal.onMute = () => audio.applyVolume();
   const input = new InputManager(canvas, document.getElementById('touch')!);
   let session: Session;
   let state: 'load' | 'menu' | 'run' | 'paused' | 'results' = 'menu';
@@ -123,6 +135,7 @@ async function boot() {
       n.classList.add('fade');
     }
     session.onEnd = (o) => {
+      portal.playing(false);
       state = 'results';
       input.enabled = false;
       over = false;
@@ -132,7 +145,7 @@ async function boot() {
   };
   /** Phones play in landscape and without browser bars, where the browser allows it. */
   const fillScreen = async () => {
-    if (!device.touch || document.fullscreenElement) return;
+    if (portal.ownFullScreen || !device.touch || document.fullscreenElement) return;
     try {
       await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
       await (screen.orientation as unknown as { lock(o: string): Promise<void> }).lock('landscape');
@@ -152,7 +165,10 @@ async function boot() {
         const now = (cup = award(cup!, order));
         const over = now.done >= CUP_RACES;
         saveCup(over ? null : now);
-        if (over && cupTable(now, order)[0][0] === 'You') career.cups++;
+        if (over && cupTable(now, order)[0][0] === 'You') {
+          career.cups++;
+          portal.celebrate();
+        }
         news();
         redraw = null;
         const leave = () => quit();
@@ -166,12 +182,19 @@ async function boot() {
     if (!demo) void fillScreen();
     audio.unlock();
     audio.suspend(false);
+    const next = state === 'results';
     menu.hide();
     redraw = null;
     over = false;
     state = 'load';
     input.enabled = false;
     const id = ++loads;
+    if (next && !race && portal.interval) {
+      menu.interval();
+      await portal.interval();
+      if (id !== loads) return;
+      menu.hide();
+    }
     if (race) cup = null;
     else if (menu.choice.mode !== 'cup') cup = null;
     else if (!cup || cup.done >= CUP_RACES) {
@@ -201,11 +224,12 @@ async function boot() {
       loading.hide();
     }
     state = 'run';
+    portal.playing(true);
     input.clear();
     input.enabled = true;
     canvas.focus();
   };
-  const pause = () => {
+  const pause = (left = false) => {
     if (state !== 'run' || over) return;
     input.enabled = false;
     if (race) {
@@ -215,11 +239,14 @@ async function boot() {
       return menu.pause(true);
     }
     state = 'paused';
+    // Portals notice by themselves when the player looks away.
+    if (!left) portal.playing(false);
     audio.suspend(true);
     menu.pause();
   };
   const resume = () => {
     state = 'run';
+    portal.playing(true);
     over = false;
     menu.hide();
     audio.suspend(false);
@@ -227,6 +254,7 @@ async function boot() {
     input.enabled = true;
   };
   const quit = () => {
+    portal.playing(false);
     cup = null;
     net?.leave();
     net = null;
@@ -342,7 +370,7 @@ async function boot() {
         menu.main();
       },
     );
-  input.onPause = pause;
+  input.onPause = () => pause();
   input.onSay = (n = Math.floor(Math.random() * PLAYER_SAYINGS)) => {
     if (state === 'run' && n < PLAYER_SAYINGS) session.say(n);
   };
@@ -365,7 +393,7 @@ async function boot() {
     markPause();
   };
   // An online race goes on without the window, so there is nothing to pause: just let go of the controls.
-  const away = () => (race ? input.clear() : pause());
+  const away = () => (race ? input.clear() : pause(true));
   addEventListener('blur', away);
   document.addEventListener('visibilitychange', () => document.hidden && away());
 
@@ -397,7 +425,17 @@ async function boot() {
   loading.hide();
   if (demo) void play();
   else if (multiplayer && q.get('room')) join(q.get('room')!.slice(0, 4).toUpperCase());
-  else menu.title(() => menu.main());
+  else
+    menu.title(() => {
+      if (!portal.quickStart || career.races) return menu.main();
+      void play().then(() =>
+        session.announce(
+          device.touch
+            ? 'Slide your left thumb to steer. Tap the arrow when edges turn amber.'
+            : `${keyName(settings.keys.accelerate)} to go, ${keyName(settings.keys.left)} and ${keyName(settings.keys.right)} to steer. Arrow keys shift gravity when edges turn amber.`,
+        ),
+      );
+    });
 
   let last = performance.now();
   let board = 0;
