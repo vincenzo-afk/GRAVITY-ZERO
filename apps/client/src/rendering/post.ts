@@ -249,6 +249,9 @@ export class Glow {
     readonly h: number,
   ) {
     this.copy = new THREE.FramebufferTexture(w, h);
+    // The canvas has no alpha, and some drivers refuse to copy it into a picture that does.
+    this.copy.format = THREE.RGBFormat;
+    this.copy.internalFormat = 'RGB8';
     this.copy.minFilter = this.copy.magFilter = THREE.LinearFilter;
     this.copy.generateMipmaps = false;
     this.small = [4, 4, 12, 12].map(
