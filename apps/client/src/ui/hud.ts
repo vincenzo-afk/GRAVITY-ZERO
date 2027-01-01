@@ -70,6 +70,7 @@ export class Hud {
   private place = 0;
   private lit = -1;
   private wasHot = false;
+  private hotAt = -9;
   private mapTick = 0;
   private course = el('canvas', { width: 220, height: 220 });
 
@@ -241,8 +242,11 @@ export class Hud {
     if (car.boosting !== this.wasHot) {
       this.wasHot = car.boosting;
       this.boost.classList.toggle('hot', car.boosting);
-      if (car.boosting) play(t.speed.node, [{ color: '#fff3c4', textShadow: '0 0 .35em #ffb340' }, {}], 700);
+      // An empty tank flickers on and off while the key is held, so only a fresh start counts.
+      if (car.boosting && Math.abs(sim.time - this.hotAt) > 0.8)
+        play(t.speed.node, [{ color: '#fff3c4', textShadow: '0 0 .35em #ffb340' }, {}], 700);
     }
+    if (car.boosting) this.hotAt = sim.time;
 
     const laps = me.progress.laps;
     const time = Math.max(0, me.progress.finished ? me.progress.finishTime : sim.time);
