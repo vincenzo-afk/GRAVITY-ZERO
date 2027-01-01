@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "types": ["vite/client", "node"] },
+  "include": ["apps/*/src", "packages/*/src", "apps/*/*.ts", "server", "tools", "tests", "*.ts"]
+}

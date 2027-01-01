@@ -1,0 +1,39 @@
+{
+  "name": "gravity-zero",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@11.20.0",
+  "scripts": {
+    "dev": "pnpm --filter @gz/client dev",
+    "build": "pnpm --filter @gz/client build",
+    "play": "pnpm build && tsx server/main.ts",
+    "phone": "pnpm play",
+    "falls": "tsx tools/falls.ts",
+    "preview": "pnpm --filter @gz/client preview",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "track:report": "tsx tools/track-report.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@gz/config": "workspace:*",
+    "@gz/game-core": "workspace:*",
+    "@gz/physics": "workspace:*",
+    "@gz/tracks": "workspace:*",
+    "@types/node": "^24.0.0",
+    "@types/three": "^0.188.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "three": "^0.188.0",
+    "tsx": "^4.23.18",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.79.0",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@gz/client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/saira-condensed": "^6.0.1",
+    "@gz/config": "workspace:*",
+    "@gz/game-core": "workspace:*",
+    "@gz/physics": "workspace:*",
+    "@gz/tracks": "workspace:*",
+    "three": "^0.188.0"
+  }
+}

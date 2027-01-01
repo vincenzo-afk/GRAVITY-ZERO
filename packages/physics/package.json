@@ -1,0 +1,14 @@
+{
+  "name": "@gz/physics",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@gz/config": "workspace:*",
+    "@gz/game-core": "workspace:*",
+    "@gz/tracks": "workspace:*",
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "three": "^0.188.0"
+  }
+}
