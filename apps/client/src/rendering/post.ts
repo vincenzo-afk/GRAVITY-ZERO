@@ -19,14 +19,16 @@ const BRIGHT = `uniform sampler2D src; uniform vec2 dir; varying vec2 u;
     gl_FragColor=vec4(min(c,vec3(12.))*smoothstep(.92,1.4,l),1.);
   }`;
 /** What a real camera adds: glow, blur away from the centre at speed, darker corners, fringing and grain. */
-const LENS = `uniform sampler2D src,near,far; uniform float blur,time,bloom; varying vec2 u;
+const LENS = `uniform sampler2D src,near,far; uniform float blur,time,bloom,warp; varying vec2 u;
   float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233))+time)*43758.5453); }
   void main(){
     vec2 d=u-vec2(.5,.47); float r=length(d);
+    // Gravity changing sides bends the picture for a moment, most of all at the edges.
+    vec2 w=vec2(.5,.47)+d*(1.-warp*.09*r*r*(1.5-r)); d=w-vec2(.5,.47);
     float j=hash(gl_FragCoord.xy);
     // The craft and the road ahead stay sharp, and cost one read instead of six.
     float amount=blur*smoothstep(.2,.75,r);
-    vec3 c=texture2D(src,u).rgb;
+    vec3 c=texture2D(src,w).rgb;
     if(amount>.002){
       for(int i=1;i<6;i++) c+=texture2D(src,vec2(.5,.47)+d*(1.-amount*(float(i)+j)/6.)).rgb;
       c/=6.;
@@ -34,11 +36,11 @@ const LENS = `uniform sampler2D src,near,far; uniform float blur,time,bloom; var
     // Only where the picture is not streaked: two sharp colours over a blurred third would tear apart.
     float fringe=.6*(1.-smoothstep(0.,.008,amount));
     if(r>.3&&fringe>0.){
-      float f=.0016*smoothstep(.3,.8,r);
-      c.r=mix(c.r,texture2D(src,u+d*f).r,fringe);
-      c.b=mix(c.b,texture2D(src,u-d*f).b,fringe);
+      float f=(.0016+.006*warp)*smoothstep(.3,.8,r);
+      c.r=mix(c.r,texture2D(src,w+d*f).r,fringe);
+      c.b=mix(c.b,texture2D(src,w-d*f).b,fringe);
     }
-    c+=(texture2D(near,u).rgb*.16+texture2D(far,u).rgb*.2)*bloom;
+    if(bloom>0.) c+=(texture2D(near,w).rgb*.16+texture2D(far,w).rgb*.2)*bloom;
     c*=1.-.38*smoothstep(.35,.95,r);
     c*=1.+(j-.5)*.07;
     gl_FragColor=vec4(c,1.);
@@ -88,6 +90,7 @@ export class Post {
     blur: { value: 0 },
     time: { value: 0 },
     bloom: { value: 1 },
+    warp: { value: 0 },
   });
 
   constructor(
@@ -174,21 +177,24 @@ export class Post {
     screen.screenOn.value = 1;
   }
 
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, blur: number) {
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, blur: number, warp: number) {
     const [a, b, c, d] = this.small;
     this.gl.setRenderTarget(this.scene);
     this.gl.render(scene, camera);
     this.remember(camera);
-    this.bright.uniforms.src.value = this.scene.texture;
-    this.bright.uniforms.dir.value.set(1 / this.scene.width, 1 / this.scene.height);
-    this.run(this.bright, b);
-    this.blurInto(b, a, b);
-    this.blurInto(b, c, d);
+    if (settings.bloom) {
+      this.bright.uniforms.src.value = this.scene.texture;
+      this.bright.uniforms.dir.value.set(1 / this.scene.width, 1 / this.scene.height);
+      this.run(this.bright, b);
+      this.blurInto(b, a, b);
+      this.blurInto(b, c, d);
+    }
     const u = this.lens.uniforms;
     u.src.value = this.scene.texture;
     u.near.value = b.texture;
     u.far.value = d.texture;
     u.blur.value = blur;
+    u.warp.value = warp;
     u.bloom.value = settings.bloom ? 1 : 0;
     u.time.value = (performance.now() * 0.001) % 7;
     this.run(this.lens, null);

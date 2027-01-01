@@ -44,7 +44,8 @@ Game sites are next: [docs/PUBLISHED.md](docs/PUBLISHED.md) lists where the game
 - **Career:** medals for lap times, records, totals and twelve awards, kept in the browser.
 - **Craft:** Kestrel, Anvil, Wisp, Mantis, Comet and Bulwark, which differ in speed, grip and gravity transition.
 - **Garage:** paint, second colour, pattern, number, exhaust, wing and a grip or speed setup.
-- **Effects:** sparks, flames, spray, rain, dust and confetti, and bloom at every quality.
+- **Effects:** rings of light on shifts, boosts and gates, landing blasts, sparks, flames, spray, rain, dust and confetti, and
+  bloom at every quality.
 - **Fall protection:** saves late shifts and short jumps. Turn it off in Settings.
 - **Feel:** engine lag, slipstream, suspension, weight transfer, and a camera with its own inertia.
 - **Places:** a city at golden hour, a foundry district in blown dust, and a moonlit night, each with its own sky,

@@ -469,6 +469,7 @@ async function boot() {
     painted = now;
     if (renderer.tooSlow && state === 'menu') open(true);
     renderer.speed = session.me.car.speed;
+    renderer.warp = session.warp;
     renderer.render(session.scene, chase.camera, ms);
     frames++;
     if (now - counted > 500) {
