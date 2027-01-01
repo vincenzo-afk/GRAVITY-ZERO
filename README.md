@@ -3,6 +3,31 @@
 A browser racing game where gravity is a driving control. Shift between floors, walls and ceilings at
 300 km/h without losing momentum. The full design is in [GRAVITY_ZERO_README.md](GRAVITY_ZERO_README.md).
 
+![Racing beside a rival above the city](store-assets/itch.io/screenshot-1.jpg)
+
+## Play
+
+Links go here as each site publishes the game: itch.io, Game Jolt, Newgrounds, Y8 and CrazyGames. The current state of
+each is in [docs/PUBLISHED.md](docs/PUBLISHED.md).
+
+| Night track                                           | On the ceiling                                           | Garage                                           |
+| ----------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------ |
+| ![Night track](store-assets/itch.io/screenshot-2.jpg) | ![On the ceiling](store-assets/itch.io/screenshot-3.jpg) | ![Garage](store-assets/itch.io/screenshot-6.jpg) |
+
+## Controls
+
+| Action                                 | Keyboard and mouse                 | Gamepad                 |
+| -------------------------------------- | ---------------------------------- | ----------------------- |
+| Accelerate, brake                      | W, S                               | Triggers                |
+| Steer                                  | A, D                               | Left stick              |
+| Shift gravity to a wall or the ceiling | Arrow keys, or aim and right-click | Aim with right stick, A |
+| Low gravity, high gravity              | Hold Q, hold E                     | Bumpers                 |
+| Boost, drift                           | Left Shift, Space                  | B, X                    |
+| Cancel a shift, back to the last gate  | R, Backspace                       | Y, Back                 |
+| Taunt, pause                           | 1 to 6, Esc                        | Up on the pad, Start    |
+
+Every key can be changed in Settings. On a phone, hold it sideways and use the buttons on screen.
+
 ## Run it
 
 Needs Node.js 22 or later and pnpm.
@@ -17,6 +42,7 @@ pnpm dev          # then open the address it prints
 | `pnpm test`                                 | Rules, track geometry, every shift, full AI races     |
 | `pnpm typecheck`, `pnpm lint`               | Static checks                                         |
 | `pnpm build`                                | Static site in `apps/client/dist`                     |
+| `pnpm package:web`                          | Zip for game sites, in `release/`                     |
 | `pnpm play`                                 | Builds, then serves the game and its races            |
 | `pnpm falls`                                | Drives carelessly and lists every fall by cause       |
 | `pnpm track:report`                         | Arc radius, twist and clearance for each track        |
