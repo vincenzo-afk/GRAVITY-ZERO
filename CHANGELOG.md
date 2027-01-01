@@ -1,0 +1,16 @@
+# Changelog
+
+## 1.0.0 (not released yet)
+
+First public release.
+
+- Racing on floors, walls and ceilings, against five computer drivers or a ghost of your best lap
+- Three tracks, endless random maps, five modes, six craft and a garage
+- Medals, records and twelve awards
+- Keyboard, mouse, gamepad and touch controls
+- Multiplayer for up to six when run with the included server
+- A portal build for game sites, without multiplayer, as those sites only host files
+
+### Fixed
+
+- The glow at low and medium quality was missing on some graphics drivers
