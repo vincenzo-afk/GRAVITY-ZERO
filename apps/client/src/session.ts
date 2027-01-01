@@ -88,6 +88,10 @@ export class Session {
   readonly tally = { metres: 0, shifts: 0, falls: 0, top: 0 };
   private wet = false;
   private flames: number[] = [];
+  /** When each craft last burned, so that tapping the boost does not set off a ring every time. */
+  private burned: number[] = [];
+  /** Bends the picture as gravity changes sides; fades within half a second. */
+  warp = 0;
   private tags: Sprite[] = [];
   private sent = -Infinity;
   private asked = false;
@@ -320,10 +324,15 @@ export class Session {
       if (this.tags[i]) this.tags[i].position.copy(o.p).addScaledVector(r.car.up, 2.6);
       const near = o.p.distanceToSquared(this.chase.camera.position) < 6400;
       if (near && !r.gone) {
+        if (thrust === 1 && this.sim.time - (this.burned[i] ?? -9) > 0.8) {
+          this.fx.ignite(o.p, o.q, r.car.vel, this.flames[i]);
+          if (r === this.me && !this.attract) this.chase.surge();
+        }
         if (thrust === 1 && Math.random() < dt * 40) this.fx.embers(o.p, o.q, r.car.vel, this.flames[i]);
         if (r.car.grounded && Math.random() < (dt * (r.car.speed - 25)) / (this.wet ? 1.6 : 4))
           this.fx.wake(o.p, o.q, r.car.vel, r.car.height, this.wet);
       }
+      if (thrust === 1) this.burned[i] = this.sim.time;
       if (c.damage > 0.45 && Math.random() < dt * 26 * c.damage) this.fx.smoke(o.p, r.car.vel);
     });
     this.fleet.sync(this.roots);
@@ -339,7 +348,12 @@ export class Session {
       playing ? aimY : 0,
       dt,
       this.accel[this.me.index],
+      car.steer,
+      // Joining a race that is under way, or a hidden menu run, has no opening to show.
+      playing ? this.sim.time : 0,
+      playing && !!(this.me.progress.finished || this.rush?.expired),
     );
+    this.warp *= Math.exp(-dt * 7);
     this.world.update(this.sim.time, this.chase.camera, mine.p);
     this.world.setActiveGate(this.me.progress.next);
     this.fx.target(playing && !this.me.progress.finished ? car.picked : null, mine.p, car.energy.ready);
@@ -448,14 +462,15 @@ export class Session {
       if (e.type === 'scrape') craft.damage = Math.min(0.5, craft.damage + 0.004);
       if (e.type === 'respawn' || e.type === 'charge') craft.damage = 0;
       if (e.type === 'hit') this.fx.burst(car.pos, car.vel, 16, 0xffffff, 12);
-      if (e.type === 'shift' && mine) this.fx.shock(car.pos, car.rot);
-      if (e.type === 'land' && e.speed > 8) this.fx.burst(car.pos, car.vel, 12, pal.track, 9);
+      if (e.type === 'shift' && mine) this.fx.shock(car.pos, car.rot, car.vel);
+      if (e.type === 'land' && e.speed > 8) this.fx.slam(car.pos, car.rot, car.vel, e.speed, this.wet);
       if (!mine) continue;
       if (!r.progress.finished && e.type === 'shift') this.tally.shifts++;
       if (!r.progress.finished && e.type === 'respawn') this.tally.falls++;
       switch (e.type) {
         case 'shift':
           this.audio.shift();
+          this.warp = 1;
           this.chase.kick(0.3);
           break;
         case 'denied':
@@ -501,6 +516,10 @@ export class Session {
       if (this.attract) continue;
       if (this.rush && !this.rush.expired && (e.type === 'checkpoint' || e.type === 'lap') && !p.finished)
         this.hud?.flash(`+${this.rush.gate(p.next, p.lap).toFixed(1)} s`, 1.3, 'good');
+      if (e.type === 'checkpoint' || e.type === 'lap') {
+        const { pos, rot, vel } = this.me.car;
+        this.fx.gate(pos, rot, vel, e.type === 'lap' ? 0xffffff : palette().track);
+      }
       if (e.type === 'checkpoint') this.audio.checkpoint();
       else if (e.type === 'lap') {
         this.audio.lap();

@@ -48,6 +48,8 @@ export class Renderer {
   private settle = 0;
   /** Speed in m/s, which sets how much the edges of the picture streak. */
   speed = 0;
+  /** How strongly the picture bends, 0 to 1. Only the high tier shows it. */
+  warp = 0;
   private software = (gpu.software = isSoftware());
   /** Set once "auto" has proved too ambitious for this machine. */
   private demoted = false;
@@ -128,7 +130,7 @@ export class Renderer {
         this.post = new Post(this.gl, size.x, size.y);
       }
       const blur = settings.comfort ? 0 : Math.min(0.08, Math.max(0, this.speed - 25) * 0.0012);
-      this.post.render(scene, camera, blur);
+      this.post.render(scene, camera, blur, settings.comfort ? 0 : this.warp);
     } else {
       this.gl.render(scene, camera);
       if (settings.bloom) {

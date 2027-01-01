@@ -77,6 +77,96 @@ class Trails {
 }
 
 const STREAKS = 70;
+const RINGS = 10;
+
+export interface Wave {
+  colour: number;
+  /** Width in metres at birth and how fast it grows, m/s. */
+  size: number;
+  grow: number;
+  life: number;
+  power: number;
+  /** Seconds to wait before it shows. */
+  wait?: number;
+  /** Stands across the road instead of lying on it. */
+  upright?: boolean;
+  velocity?: THREE.Vector3;
+}
+
+/** Expanding rings of light, all in one draw call. */
+class Waves {
+  readonly mesh: THREE.InstancedMesh;
+  private list = Array.from({ length: RINGS }, () => ({
+    age: 9,
+    at: new THREE.Vector3(),
+    move: new THREE.Vector3(),
+    turn: new THREE.Quaternion(),
+    w: null as Wave | null,
+  }));
+  private next = 0;
+  private m = new THREE.Matrix4();
+  private static flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+
+  constructor() {
+    // Brightest in the middle of the band and gone at both edges, so it reads as light and not as a hoop.
+    const g = new THREE.RingGeometry(0.74, 1.04, 48, 3);
+    const p = g.attributes.position;
+    const glow = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const r = Math.hypot(p.getX(i), p.getY(i));
+      glow.fill(r > 0.9 && r < 1 ? 1 : r > 0.8 && r < 0.9 ? 0.16 : 0, i * 3, i * 3 + 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(glow, 3));
+    this.mesh = new THREE.InstancedMesh(
+      g,
+      new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        fog: false,
+        blending: THREE.AdditiveBlending,
+      }),
+      RINGS,
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+    // Made now, as adding colours later would mean building the shader again mid-race.
+    for (let i = 0; i < RINGS; i++) this.mesh.setColorAt(i, c.set(0));
+  }
+
+  add(at: THREE.Vector3, rot: THREE.Quaternion, w: Wave) {
+    const r = this.list[this.next];
+    this.next = (this.next + 1) % RINGS;
+    r.age = -(w.wait ?? 0);
+    r.at.copy(at);
+    r.move.copy(w.velocity ?? v.set(0, 0, 0));
+    r.turn.copy(rot);
+    if (!w.upright) r.turn.multiply(Waves.flat);
+    r.w = w;
+  }
+
+  update(dt: number) {
+    let lit = 0;
+    for (const r of this.list) {
+      if (!r.w) continue;
+      r.age += dt;
+      r.at.addScaledVector(r.move, dt);
+      if (r.age >= r.w.life) r.w = null;
+      if (!r.w || r.age < 0) continue;
+      const k = r.age / r.w.life;
+      // Fast at first, then easing out as the energy spreads.
+      const size = r.w.size + r.w.grow * r.w.life * (1 - (1 - k) ** 2) * 0.5;
+      this.mesh.setMatrixAt(lit, this.m.compose(r.at, r.turn, spot.setScalar(size)));
+      this.mesh.setColorAt(lit++, c.set(r.w.colour).multiplyScalar(r.w.power * (1 - k) ** 2));
+    }
+    this.mesh.count = lit;
+    this.mesh.visible = lit > 0;
+    if (!lit) return;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.instanceColor!.needsUpdate = true;
+  }
+}
 
 export class Effects {
   readonly group = new THREE.Group();
@@ -84,10 +174,10 @@ export class Effects {
   private particles: Particles;
   private weather: Weather | null = null;
   private streaks: THREE.LineSegments;
+  private flow = { value: new THREE.Vector2() };
+  private waves = new Waves();
   private marker: THREE.Group;
   private tether: THREE.Line;
-  private ring: THREE.Mesh;
-  private ringAge = 9;
 
   constructor(scene: THREE.Scene, colors: number[], weather?: 'rain' | 'dust') {
     const pal = palette();
@@ -99,19 +189,28 @@ export class Effects {
       const a = Math.random() * 7;
       const r = 9 + Math.random() * 16;
       const z = -Math.random() * 90;
-      lp.set([Math.cos(a) * r, Math.sin(a) * r, z, Math.cos(a) * r, Math.sin(a) * r, z - 3], i * 6);
+      // The far end sits a hair beyond a whole number, which is how the shader tells the two apart.
+      lp.set([Math.cos(a) * r, Math.sin(a) * r, z, Math.cos(a) * r, Math.sin(a) * r, z - 1000], i * 6);
     }
     lg.setAttribute('position', new THREE.BufferAttribute(lp, 3));
-    this.streaks = new THREE.LineSegments(
-      lg,
-      new THREE.LineBasicMaterial({
-        color: 0xa9d8e8,
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        fog: false,
-      }),
-    );
+    const air = new THREE.LineBasicMaterial({
+      color: 0xa9d8e8,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      fog: false,
+    });
+    // The graphics card moves the lines, so nothing is sent to it each frame but how far the air has gone.
+    air.onBeforeCompile = (s) => {
+      s.uniforms.flow = this.flow;
+      s.vertexShader = s.vertexShader.replace('void main() {', 'uniform vec2 flow;\nvoid main() {').replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        float tail = step(position.z, -500.);
+        transformed.z = mod(position.z + tail * 1000. + flow.x, 90.) - 90. - tail * flow.y;`,
+      );
+    };
+    this.streaks = new THREE.LineSegments(lg, air);
     this.streaks.frustumCulled = false;
 
     const sig = new THREE.MeshBasicMaterial({
@@ -138,22 +237,12 @@ export class Effects {
       new THREE.LineBasicMaterial({ color: pal.signal, transparent: true, opacity: 0.4 }),
     );
     this.tether.frustumCulled = false;
-    this.ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.9, 1, 40),
-      new THREE.MeshBasicMaterial({
-        color: pal.signal,
-        transparent: true,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    );
     this.particles = new Particles(gpu.software ? 400 : 1400);
     if (weather) {
       this.weather = new Weather(weather, gpu.software ? 110 : isMobile ? 350 : 900);
       this.group.add(this.weather.mesh);
     }
-    this.group.add(this.particles.mesh, this.streaks, this.marker, this.tether, this.ring);
+    this.group.add(this.particles.mesh, this.streaks, this.marker, this.tether, this.waves.mesh);
     scene.add(this.group);
   }
 
@@ -240,10 +329,75 @@ export class Effects {
         opacity: 0.99,
       });
   }
-  shock(p: THREE.Vector3, q: THREE.Quaternion) {
-    this.ring.position.copy(p);
-    this.ring.quaternion.copy(q);
-    this.ringAge = 0;
+  wave(at: THREE.Vector3, rot: THREE.Quaternion, w: Wave) {
+    this.waves.add(at, rot, w);
+  }
+  /** Gravity lets go: two rings, one chasing the other. */
+  shock(p: THREE.Vector3, q: THREE.Quaternion, velocity: THREE.Vector3) {
+    const colour = palette().signal;
+    const drift = v.copy(velocity).multiplyScalar(0.6).clone();
+    this.waves.add(p, q, { colour, size: 2, grow: 46, life: 0.55, power: 1, velocity: drift });
+    this.waves.add(p, q, { colour, size: 1, grow: 34, life: 0.5, power: 0.6, wait: 0.09, velocity: drift });
+  }
+  /** A boost lights: a ring blown off the exhausts and a spray of fire. */
+  ignite(p: THREE.Vector3, rot: THREE.Quaternion, vel: THREE.Vector3, colour: number) {
+    const at = new THREE.Vector3(0, 0, 3).applyQuaternion(rot).add(p);
+    this.waves.add(at, rot, {
+      colour,
+      size: 0.8,
+      grow: 20,
+      life: 0.4,
+      power: 0.9,
+      upright: true,
+      velocity: v.copy(vel).multiplyScalar(0.82),
+    });
+    this.particles.emit(18, {
+      at,
+      velocity: v.copy(vel).multiplyScalar(0.7),
+      spread: 8,
+      colour,
+      life: 0.4,
+      size: [0.09, 0.01],
+      glow: 1,
+      drag: 1.2,
+      streak: 0.02,
+    });
+  }
+  /** The cushion slams down: air and grit pushed out along the deck. */
+  slam(p: THREE.Vector3, rot: THREE.Quaternion, vel: THREE.Vector3, hard: number, wet: boolean) {
+    const at = new THREE.Vector3(0, -0.8, 0).applyQuaternion(rot).add(p);
+    const colour = wet ? 0xb8c8d2 : 0xa89a88;
+    this.waves.add(at, rot, {
+      colour,
+      size: 1.5,
+      grow: 20 + hard,
+      life: 0.4,
+      power: Math.min(0.5, hard * 0.02),
+      velocity: v.copy(vel).multiplyScalar(0.85),
+    });
+    this.particles.emit(Math.min(22, Math.round(hard)), {
+      at,
+      velocity: v.copy(vel).multiplyScalar(0.6),
+      spread: 9,
+      colour,
+      life: 0.7,
+      size: [0.25, 1.6],
+      glow: 0,
+      drag: 2.2,
+      opacity: 0.16,
+    });
+  }
+  /** A gate taken: a ring of light that opens around the craft and stays with it. */
+  gate(p: THREE.Vector3, rot: THREE.Quaternion, vel: THREE.Vector3, colour: number) {
+    this.waves.add(p, rot, {
+      colour,
+      size: 2.5,
+      grow: 30,
+      life: 0.5,
+      power: 0.55,
+      upright: true,
+      velocity: v.copy(vel).multiplyScalar(1.1),
+    });
   }
 
   target(t: GravityTarget | null, from: THREE.Vector3, ready: boolean) {
@@ -270,19 +424,9 @@ export class Effects {
     if (this.streaks.visible) {
       this.streaks.position.copy(camera.position);
       this.streaks.quaternion.copy(camera.quaternion);
-      const p = this.streaks.geometry.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < STREAKS; i++) {
-        let z = p.getZ(i * 2) + speed * dt;
-        if (z > 0) z -= 90;
-        p.setZ(i * 2, z);
-        p.setZ(i * 2 + 1, z - 2 - speed * 0.06);
-      }
-      p.needsUpdate = true;
+      this.flow.value.set((this.flow.value.x + speed * dt) % 90, 2 + speed * 0.06);
     }
-    this.ringAge += dt;
-    this.ring.visible = this.ringAge < 0.45;
-    this.ring.scale.setScalar(2 + this.ringAge * 26);
-    (this.ring.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.7 - this.ringAge * 1.6);
+    this.waves.update(dt);
   }
 
   dispose() {
