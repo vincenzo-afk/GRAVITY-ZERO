@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="A racing game where gravity is a driving control." />
+    <meta name="theme-color" content="#0b0e13" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <title>GRAVITY ZERO</title>
+    <style>
+      /* Here rather than in the style sheet, so the name shows before anything has been downloaded. */
+      body {
+        margin: 0;
+        background: #0b0e13;
+      }
+      #load {
+        position: fixed;
+        inset: 0;
+        z-index: 9;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 26px;
+        padding: 24px;
+        box-sizing: border-box;
+        text-align: center;
+        color: #e9eef2;
+        background: #0b0e13;
+        font:
+          500 18px/1.35 'Saira Condensed',
+          'Arial Narrow',
+          sans-serif;
+        transition: opacity 0.3s;
+      }
+      #load[hidden] {
+        display: none;
+      }
+      #load.off {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #load p {
+        margin: 0;
+        min-height: 1.35em;
+      }
+      .name {
+        font-weight: 700;
+        font-size: min(19vw, 30vh, 190px);
+        line-height: 0.82;
+        text-transform: uppercase;
+        letter-spacing: -0.01em;
+      }
+      /* The second word has come loose from the ground. */
+      .name i {
+        display: inline-block;
+        font-style: normal;
+        color: #45cfee;
+        animation: adrift 5s ease-in-out infinite alternate;
+      }
+      .name i:nth-of-type(1) {
+        --y: -0.02em;
+        --r: -3deg;
+      }
+      .name i:nth-of-type(2) {
+        --y: -0.07em;
+        --r: 4deg;
+        animation-delay: -1.3s;
+      }
+      .name i:nth-of-type(3) {
+        --y: -0.04em;
+        --r: -5deg;
+        animation-delay: -2.4s;
+      }
+      .name i:nth-of-type(4) {
+        --y: -0.1em;
+        --r: 7deg;
+        animation-delay: -3.1s;
+      }
+      @keyframes adrift {
+        from {
+          transform: translateY(0.03em);
+        }
+        to {
+          transform: translateY(var(--y)) rotate(var(--r));
+        }
+      }
+      #load .for {
+        font-size: 26px;
+        font-weight: 600;
+      }
+      #load .bar {
+        width: min(420px, 80vw);
+        height: 4px;
+        background: #2b3641;
+      }
+      #load .bar i {
+        display: block;
+        height: 100%;
+        background: #45cfee;
+        transform: scaleX(0.06);
+        transform-origin: left;
+        transition: transform 0.25s;
+      }
+      #load .tip {
+        color: #a3b1bd;
+        max-width: 34em;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .name i {
+          animation: none;
+          transform: translateY(var(--y)) rotate(var(--r));
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="load" role="status">
+      <div class="name" aria-label="Gravity Zero">Gravity<br /><i>Z</i><i>e</i><i>r</i><i>o</i></div>
+      <p class="for"></p>
+      <div class="bar"><i></i></div>
+      <p class="what">Loading</p>
+      <p class="tip"></p>
+    </div>
+    <canvas id="view" aria-label="Race view"></canvas>
+    <div id="hud" hidden></div>
+    <div id="fps" hidden></div>
+    <div id="touch" hidden></div>
+    <main id="menu"></main>
+    <div id="live" class="sr" aria-live="polite"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
