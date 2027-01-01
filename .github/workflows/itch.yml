@@ -1,0 +1,42 @@
+name: itch.io
+# Sends every new version on main to itch.io. Needs the BUTLER_API_KEY secret; without it the upload is skipped.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: itch
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm package:web
+      - run: pnpm package:crazygames
+      # Ready-made files for the sites that only take uploads by hand.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: game-zips
+          path: release/*.zip
+          if-no-files-found: error
+      - name: Upload to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+        run: |
+          if [ -z "$BUTLER_API_KEY" ]; then
+            echo "::notice::BUTLER_API_KEY is not set, so itch.io was not updated."
+            exit 0
+          fi
+          curl -fsSL -o "$RUNNER_TEMP/butler.zip" https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q "$RUNNER_TEMP/butler.zip" -d "$RUNNER_TEMP/butler"
+          chmod +x "$RUNNER_TEMP/butler/butler"
+          "$RUNNER_TEMP/butler/butler" push release/web vincenzo-afk/gravity-zero:web --userversion "${GITHUB_SHA::7}"
