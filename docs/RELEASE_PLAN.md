@@ -20,10 +20,10 @@ full game with multiplayer still runs from this repository with `pnpm play`.
 
 ## Builds
 
-| Zip                           | Branch                | For                                |
-| ----------------------------- | --------------------- | ---------------------------------- |
-| `gravity-zero-web.zip`        | `release/web-build`   | itch.io, Game Jolt, Newgrounds, Y8 |
-| `gravity-zero-crazygames.zip` | `platform/crazygames` | CrazyGames, with their SDK         |
+| Zip                           | Branch                | For                        |
+| ----------------------------- | --------------------- | -------------------------- |
+| `gravity-zero-web.zip`        | `release/web-build`   | itch.io, Game Jolt, Y8     |
+| `gravity-zero-crazygames.zip` | `platform/crazygames` | CrazyGames, with their SDK |
 
 Zips are not committed. The generic one is attached to the GitHub Release.
 
@@ -33,7 +33,7 @@ Zips are not committed. The generic one is attached to the GitHub Release.
 | ---------- | ----------------- | ---------------------------------------------------------------------------------------- |
 | itch.io    | Publish           | `index.html` in the zip, at most 1,000 files and 500 MB unpacked                         |
 | Game Jolt  | Publish           | Image sizes to be read from its form after sign-in                                       |
-| Newgrounds | Publish           | Image sizes to be read from its form after sign-in                                       |
+| Newgrounds | Skip              | Its rules ask people not to share AI-generated games                                     |
 | Y8         | Submit for review | Uses the developer portal at developer.y8.com. Ads need the Y8 SDK, so none are included |
 | CrazyGames | Submit for review | SDK v3. Covers 1920x1080, 800x1200 and 800x800. Ads stay off during their Basic Launch   |
 | gd.games   | Skip              | It only hosts games made with GDevelop, and this is not one                              |
