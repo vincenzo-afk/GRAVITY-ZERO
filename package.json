@@ -8,6 +8,8 @@
   "scripts": {
     "dev": "pnpm --filter @gz/client dev",
     "build": "pnpm --filter @gz/client build",
+    "build:site": "pnpm --filter @gz/client exec vite build --mode site --outDir ../../release/site --emptyOutDir",
+    "package:apk": "pnpm build:web && tsx tools/apk.ts",
     "build:web": "pnpm --filter @gz/client exec vite build --mode portal --outDir ../../release/web --emptyOutDir",
     "package:web": "pnpm build:web && tsx tools/zip.ts release/web release/gravity-zero-web.zip",
     "build:crazygames": "pnpm --filter @gz/client exec vite build --mode crazygames --outDir ../../release/crazygames --emptyOutDir",
