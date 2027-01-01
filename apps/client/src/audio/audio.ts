@@ -1,3 +1,4 @@
+import { portal } from '../portal';
 import { settings } from '../settings';
 
 /** Every sound is synthesised, so there are no audio assets to load or license. */
@@ -96,7 +97,7 @@ export class AudioEngine {
 
   applyVolume() {
     if (!this.ctx) return;
-    this.master.gain.value = settings.master;
+    this.master.gain.value = portal.muted ? 0 : settings.master;
     this.fx.gain.value = settings.effects;
     this.music.gain.value = settings.music * 0.5;
   }

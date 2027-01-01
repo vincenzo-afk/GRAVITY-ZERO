@@ -4,6 +4,7 @@ import type { Difficulty } from '@gz/physics';
 import { getTrack, MAX_SEED, randomId, seedOf, TRACK_IDS, type TrackId } from '@gz/tracks';
 import { device, gpu } from '../device';
 import { multiplayer } from '../net';
+import { portal } from '../portal';
 import {
   ACTIONS,
   getCup,
@@ -563,6 +564,7 @@ export class Menu {
             check('Bloom', 'bloom', 'Glow around bright lights'),
             check('Full resolution', 'fullRes', 'Every pixel, up to 4K. Needs a strong graphics card'),
             document.fullscreenEnabled &&
+              !portal.ownFullScreen &&
               el(
                 'div',
                 { class: 'line' },
@@ -613,6 +615,14 @@ export class Menu {
     removeEventListener('keydown', this.listening, true);
     removeEventListener('mousedown', this.listening, true);
     this.listening = null;
+  }
+
+  /** Between two races, with nothing to press. */
+  interval() {
+    this.show(
+      'sheet small',
+      el('div', { class: 'panel' }, el('h2', {}, 'Next race'), el('p', { class: 'note' }, 'Starting soon')),
+    );
   }
 
   pause(online = false) {
