@@ -1,8 +1,22 @@
 # Changelog
 
-## Unreleased
+## 1.1.0, 1 January 2027
 
-- New versions go to itch.io automatically
+### New
+
+- The camera swings round from your craft's nose to its tail during the countdown, and drifts round it after the finish
+- Rings of light when gravity shifts, a boost lights or you pass a gate, and a blast of dust or spray on hard landings
+- The view leans into corners and widens for a moment when a boost lights
+- At high quality, the picture bends briefly as gravity changes sides
+- The countdown, place changes, messages, menus and title now move
+- New versions go to itch.io automatically once its key is set
+
+Comfort mode leaves out the new camera, screen and HUD movement.
+
+### Faster
+
+- Turning bloom off now saves its drawing work at high quality too
+- The graphics card moves the speed lines, so they are no longer sent to it again on every frame
 
 ## 1.0.0, 1 January 2027
 
