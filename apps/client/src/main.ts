@@ -19,7 +19,7 @@ import { AudioEngine } from './audio/audio';
 import { ChaseCamera } from './camera/chase';
 import { device, gpu } from './device';
 import { InputManager } from './input/input';
-import { Online, type Start } from './net';
+import { multiplayer, Online, type Start } from './net';
 import { Renderer } from './rendering/renderer';
 import { standing } from './rendering/world';
 import { Session, type Outcome } from './session';
@@ -396,7 +396,7 @@ async function boot() {
   await loading.paint();
   loading.hide();
   if (demo) void play();
-  else if (q.get('room')) join(q.get('room')!.slice(0, 4).toUpperCase());
+  else if (multiplayer && q.get('room')) join(q.get('room')!.slice(0, 4).toUpperCase());
   else menu.title(() => menu.main());
 
   let last = performance.now();

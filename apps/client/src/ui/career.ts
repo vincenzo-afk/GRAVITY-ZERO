@@ -10,6 +10,7 @@ import {
   type Medal,
 } from '@gz/game-core';
 import { getTrack, seedOf, TRACK_IDS, type TrackId } from '@gz/tracks';
+import { multiplayer } from '../net';
 import { career, getRecords, raced } from '../settings';
 import { el } from './dom';
 import type { Menu } from './menu';
@@ -24,6 +25,9 @@ export function goal(id: TrackId, lap?: number): string {
   const next = nextMedal(length, lap);
   return next ? `${NAMES[next]} medal: lap under ${formatTime(medalTime(next, length))}` : 'Gold medal won';
 }
+
+/** The awards that can be won in this build. */
+const awards = AWARDS.filter((a) => multiplayer || a.id !== 'friends');
 
 export function recordsScreen(menu: Menu, back: () => void) {
   const time = (t?: number) => el('td', {}, t ? formatTime(t) : 'None');
@@ -92,11 +96,15 @@ export function recordsScreen(menu: Menu, back: () => void) {
         el(
           'section',
           {},
-          el('h3', {}, `Awards, ${career.awards.length} of ${AWARDS.length}`),
+          el(
+            'h3',
+            {},
+            `Awards, ${awards.filter((a) => career.awards.includes(a.id)).length} of ${awards.length}`,
+          ),
           el(
             'ul',
             { class: 'awards' },
-            ...AWARDS.map((a) => {
+            ...awards.map((a) => {
               const won = career.awards.includes(a.id);
               return el(
                 'li',

@@ -10,6 +10,9 @@ export interface Start {
   seat?: number;
 }
 
+/** Game portals only host files, so builds for them have no race server to talk to. */
+export const multiplayer = import.meta.env.MODE !== 'portal';
+
 /** One connection to a race server, and the clock shared with it. */
 export class Online {
   id = 0;

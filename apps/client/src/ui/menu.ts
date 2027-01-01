@@ -3,6 +3,7 @@ import { CUP_RACES, formatTime, medalFor } from '@gz/game-core';
 import type { Difficulty } from '@gz/physics';
 import { getTrack, MAX_SEED, randomId, seedOf, TRACK_IDS, type TrackId } from '@gz/tracks';
 import { device, gpu } from '../device';
+import { multiplayer } from '../net';
 import {
   ACTIONS,
   getCup,
@@ -298,7 +299,7 @@ export class Menu {
               ),
             ),
           go,
-          el('button', { onclick: () => this.hooks.onOnline() }, 'Multiplayer'),
+          multiplayer && el('button', { onclick: () => this.hooks.onOnline() }, 'Multiplayer'),
           el('button', { onclick: () => this.hooks.onGarage() }, 'Garage'),
           el('button', { onclick: () => recordsScreen(this, () => this.main()) }, 'Records'),
           el('button', { onclick: () => this.help(() => this.main()) }, 'How to drive'),
