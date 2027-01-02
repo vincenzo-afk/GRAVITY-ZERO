@@ -1,9 +1,19 @@
 # Changelog
 
-## Unreleased
+## 1.2.0, 2 January 2027
 
 ### New
 
+- Eleven long tracks, each in a place of its own: the solar system, Earth orbit, a volcano, a roller coaster with full
+  loops, the open sea, a storm, floating islands, a neon grid, a canyon, polar ice and a crystal cavern
+- Races last five minutes or more. Pick Sprint for the three laps of before
+- Thirty stages in six chapters, with three stars to win on each
+- Challenge a friend: a link with your lap in it, which opens in any browser and needs no server
+- New menus: the track itself fills the screen and every course has a card
+- A button to star the project on GitHub, where links out are allowed
+- Six more patterns, any colour you like for paint and trim, more exhausts, and a colour for the ribbon behind you
+- The ribbon behind a craft lights up under boost, and the name of the place appears over the countdown
+- A button to copy the invite link of a private race
 - Touch controls have settings of their own, apart from the keyboard's: steer by sliding, with buttons or by tilting the
   phone, set sensitivity, size, opacity and vibration, and choose between automatic and manual acceleration
 - Move, resize or hide every on-screen button, or swap hands, with one layout for every screen size
@@ -13,6 +23,10 @@
 
 ### Changed
 
+- Random maps are about twice as long and can appear in any of the places. Times and ghosts from the old random maps
+  were cleared, as the maps are not the same any more
+- The Zero Cup draws three tracks from all there are, then a random map
+- Computer drivers handle rows of barriers and swinging barriers better
 - The boost has to load before it fires, about eight seconds from empty, and then burns in one go while you hold the
   button. Tapping or holding it no longer gives an endless trickle. Everyone starts empty, computer drivers included
 - Drifting loads the boost faster, and violet charge strips still fill it
