@@ -50,8 +50,9 @@ Each computer simulates its own craft and hears where the others are, so steerin
 - Positions are sent about twenty times a second, and the server passes them on in one message per turn. Clients
   carry the last one forward along its velocity (`VehicleController.follow`).
 - One player, the `pilot`, drives the bots. When the pilot leaves, the next player takes over (`takeOver`).
-- The pool has no host: `Lobby.tick` starts a race three seconds after its first player arrives. A newcomer goes to the
-  busiest race that is waiting or in its first two minutes, where they take over a bot.
+- The pool has no host: `Lobby.tick` starts a race twenty seconds after its first player arrives, or when
+  all of them are ready. A newcomer goes to the busiest room that is waiting, or else to a race in its first three
+  minutes, where they take over a bot.
 - Players send numbers for taunts, never text.
 
 Results are trusted: a modified client could send false positions or times. Rooms live in one process's memory, so

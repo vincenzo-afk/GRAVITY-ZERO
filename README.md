@@ -49,7 +49,7 @@ Game sites are next: [docs/PUBLISHED.md](docs/PUBLISHED.md) lists where the game
 - **Stages:** six chapters with three stars to win on every stage. Stars open the next chapter.
 - **Random maps:** endless generated courses in any of those places. Each has a number, so you can share it.
 - **Challenges:** send a friend a link with your best lap in it. They open it in a browser and try to beat you. It needs no server.
-- **Multiplayer:** **Play online** looks for other players for three seconds, then starts. People come first, and computer
+- **Multiplayer:** **Play online** looks for other players for twenty seconds, or until all of them press Start now. People come first, and computer
   drivers only fill the empty places. Private races for up to six, and ready-made taunts on keys 1 to 6.
 - **Career:** medals for lap times, records, totals and twelve awards, kept in the browser.
 - **Craft:** Kestrel, Anvil, Wisp, Mantis, Comet and Bulwark, which differ in speed, grip and gravity transition.
@@ -133,8 +133,9 @@ pnpm dev          # then open the address it prints
 
 ## Play with others
 
-Pick **Play online** on any site or in the Android app. The game looks for players for three seconds and then starts.
-Whoever is there races together, and computer drivers fill only the empty places. Arrive in the first two minutes of a race
+Pick **Play online** on any site or in the Android app. The game looks for players for twenty seconds and then starts, or sooner if
+everyone there presses **Start now**. **Invite a friend** gives you a link into the same race.
+Whoever is there races together, and computer drivers fill only the empty places. Arrive in the first three minutes of a race
 and you take over one of their craft. For friends only, pick **Private race** and share its code.
 
 Without the internet, run `pnpm play` and give the "On your network" address to people on the same Wi-Fi. That computer is
