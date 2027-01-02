@@ -134,7 +134,7 @@ pnpm dev          # then open the address it prints
 ## Play with others
 
 Pick **Play online** on any site or in the Android app. The game looks for players for twenty seconds and then starts, or sooner if
-everyone there presses **Start now**. **Invite a friend** gives you a link into the same race.
+everyone there presses **Start now**. On the website, **Invite a friend** gives you a link into the same race.
 Whoever is there races together, and computer drivers fill only the empty places. Arrive in the first three minutes of a race
 and you take over one of their craft. For friends only, pick **Private race** and share its code.
 

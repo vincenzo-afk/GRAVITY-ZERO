@@ -5,7 +5,7 @@
 ### New
 
 - Play online waits twenty seconds for people to arrive, and starts sooner if everyone there presses Start now. It shows
-  how many people are online, and has a link that brings a friend into the same race
+  how many people are online. On the website it also has a link that brings a friend into the same race
 - You can join a race in its first three minutes, up from two. People who are still waiting are matched first
 - Battery setting. Automatic saves on phones and on unplugged laptops: up to 60 FPS, a softer picture and no bloom, and an
   even 30 FPS on devices that cannot keep up. Menus draw 30 pictures a second everywhere
