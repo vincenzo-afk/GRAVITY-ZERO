@@ -401,6 +401,61 @@ function livery({ paint, trim, pattern, number }: CraftStyle): HTMLCanvasElement
         g.lineTo(x + dx, y);
       g.fill();
     }
+  else if (pattern === 6) {
+    for (let y = 0; y < 7; y++)
+      for (let x = y % 2; x < 7; x += 2) g.fillRect(44 + x * 24, 150 + y * 28, 24, 28);
+  } else if (pattern === 7)
+    for (const x of [76, 164]) {
+      // A bolt down either side, from nose to tail.
+      g.beginPath();
+      for (const [dx, y] of [
+        [14, 500],
+        [-16, 300],
+        [2, 300],
+        [-12, 90],
+        [22, 330],
+        [4, 330],
+      ])
+        g.lineTo(x + dx, y);
+      g.fill();
+    }
+  else if (pattern === 8) {
+    // Tongues of fire that start at the nose and lick back.
+    g.beginPath();
+    g.moveTo(40, 512);
+    g.lineTo(40, 360);
+    for (let i = 0; i < 6; i++) {
+      const x = 40 + i * 30;
+      g.quadraticCurveTo(x + 2, 300, x + 14, 190 + (i % 2) * 70);
+      g.quadraticCurveTo(x + 18, 330, x + 30, 350);
+    }
+    g.lineTo(216, 512);
+    g.fill();
+  } else if (pattern === 9)
+    for (let i = 0; i < 34; i++) {
+      g.fillStyle = i % 3 ? css(0.5 + (i % 4) * 0.15) : `#${accent.getHexString()}`;
+      g.beginPath();
+      g.ellipse(40 + r() * 176, r() * 512, 14 + r() * 22, 9 + r() * 16, r() * 3, 0, 7);
+      g.fill();
+    }
+  else if (pattern === 10) {
+    const fade = g.createLinearGradient(0, 60, 0, 430);
+    fade.addColorStop(0, css(1));
+    fade.addColorStop(1, `#${accent.getHexString()}`);
+    g.fillStyle = fade;
+    g.fillRect(40, 0, 176, 512);
+  } else if (pattern === 11)
+    for (let i = 0; i < 22; i++) {
+      const [x, y, size] = [48 + r() * 160, 20 + r() * 470, 5 + r() * 11];
+      g.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const a = (k * Math.PI) / 5 - Math.PI / 2;
+        const far = k % 2 ? size * 0.42 : size;
+        g.lineTo(x + Math.cos(a) * far, y + Math.sin(a) * far);
+      }
+      g.fill();
+    }
+  g.fillStyle = `#${accent.getHexString()}`;
   g.fillRect(72, 372, 112, 64);
   g.fillStyle = accent.getHSL({ h: 0, s: 0, l: 0 }).l > 0.4 ? '#14181d' : '#f2f4f5';
   g.font = '700 58px "Saira Condensed", sans-serif';

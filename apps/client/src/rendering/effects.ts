@@ -17,13 +17,17 @@ class Trails {
   /** Per craft: the centre and sideways direction of each link, newest first, reused in place. */
   private links: Float32Array[];
   private count: number[];
+  /** How hot each ribbon burns: 0 cruising, 1 under boost. */
+  private heat: number[];
+  private glow: THREE.BufferAttribute;
 
-  constructor(colors: number[]) {
+  constructor(private colors: number[]) {
     const n = colors.length;
     const g = new THREE.BufferGeometry();
     this.pos = new THREE.BufferAttribute(new Float32Array(n * LINKS * 6), 3).setUsage(THREE.DynamicDrawUsage);
     this.links = colors.map(() => new Float32Array(LINKS * 6));
     this.count = colors.map(() => 0);
+    this.heat = colors.map(() => 0);
     const col = new Float32Array(n * LINKS * 8);
     const idx: number[] = [];
     colors.forEach((k, t) => {
@@ -35,7 +39,8 @@ class Trails {
       }
     });
     g.setAttribute('position', this.pos);
-    g.setAttribute('color', new THREE.BufferAttribute(col, 4));
+    this.glow = new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('color', this.glow);
     g.setIndex(idx);
     this.mesh = new THREE.Mesh(
       g,
@@ -50,9 +55,11 @@ class Trails {
     this.mesh.frustumCulled = false;
   }
 
-  update(t: number, pos: THREE.Vector3, rot: THREE.Quaternion) {
+  update(t: number, pos: THREE.Vector3, rot: THREE.Quaternion, hot: boolean, dt: number) {
     const l = this.links[t];
     if (!l) return;
+    this.warm(t, hot ? 1 : 0, dt);
+    const wide = 0.3 + this.heat[t] * 0.35;
     v.set(0, -0.05, 2.3).applyQuaternion(rot).add(pos);
     const far = (i: number) => (l[i] - v.x) ** 2 + (l[i + 1] - v.y) ** 2 + (l[i + 2] - v.z) ** 2;
     if (this.count[t] && far(0) > 900) this.count[t] = 0;
@@ -65,7 +72,7 @@ class Trails {
     const out = this.pos.array;
     for (let i = 0; i < LINKS; i++) {
       const q = Math.min(i, this.count[t] - 1) * 6;
-      const w = 0.3 * (1 - (i / LINKS) * 0.8);
+      const w = wide * (1 - (i / LINKS) * 0.8);
       const at = (t * LINKS + i) * 6;
       for (let k = 0; k < 3; k++) {
         out[at + k] = l[q + k] - l[q + 3 + k] * w;
@@ -73,6 +80,24 @@ class Trails {
       }
     }
     this.pos.needsUpdate = true;
+  }
+
+  /** Lights up at once and cools slowly, so that a boost leaves a streak behind it. */
+  private warm(t: number, to: number, dt: number) {
+    const was = this.heat[t];
+    if (was === to) return;
+    const now = was + (to - was) * Math.min(1, dt * (to ? 9 : 2.2));
+    this.heat[t] = Math.abs(now - to) < 0.01 ? to : now;
+    c.set(this.colors[t]).multiplyScalar(1 + this.heat[t] * 0.4);
+    const col = this.glow.array;
+    for (let i = 0; i < LINKS * 2; i++) {
+      const at = (t * LINKS * 2 + i) * 4;
+      col[at] = c.r;
+      col[at + 1] = c.g;
+      col[at + 2] = c.b;
+      col[at + 3] = (0.09 + this.heat[t] * 0.09) * (1 - (i >> 1) / LINKS) ** 1.6;
+    }
+    this.glow.needsUpdate = true;
   }
 }
 
@@ -246,8 +271,8 @@ export class Effects {
     scene.add(this.group);
   }
 
-  trail(i: number, p: THREE.Vector3, q: THREE.Quaternion) {
-    this.trails.update(i, p, q);
+  trail(i: number, p: THREE.Vector3, q: THREE.Quaternion, hot: boolean, dt: number) {
+    this.trails.update(i, p, q, hot, dt);
   }
 
   /** Hot fragments thrown from an impact. */
