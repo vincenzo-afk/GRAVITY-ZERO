@@ -3,6 +3,7 @@ import type { Level } from '@gz/game-core';
 import { getTrack, randomId, seedOf, TRACK_IDS, type TrackId } from '@gz/tracks';
 import type { Online } from '../net';
 import { saveSettings, settings } from '../settings';
+import { share } from '../share';
 import { el } from './dom';
 import type { Menu } from './menu';
 
@@ -172,6 +173,19 @@ export function lobbyScreen(menu: Menu, net: Online, leave: () => void, customis
             { class: 'note' },
             'Only this computer can join. Start the game with “pnpm play” to let others in.',
           ),
+      invite.length > 0 &&
+        el(
+          'button',
+          {
+            onclick: (e: Event) =>
+              void share(
+                'Race me in GRAVITY ZERO',
+                `${invite[0]}/?room=${room.code}`,
+                e.currentTarget as HTMLElement,
+              ),
+          },
+          'Copy invite link',
+        ),
       roster(net),
       choose(
         'Track',

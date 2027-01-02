@@ -79,9 +79,25 @@ export interface Link {
 const CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const BOTS = ['Ines Calder', 'Tobias Renn', 'Mika Osei', 'Petra Lund', 'Joao Vance'];
 const BOT_PAINT = [0xc9574b, 0x8a7be0, 0x5fae74, 0xd9c45a, 0x9aa6b1];
-const POOL_TRACKS = ['meridian', 'helix', 'cathedral'];
+/** Ids only: the server lays no roads. A test keeps this list in step with the catalogue. */
+export const POOL_TRACKS = [
+  'meridian',
+  'tidewater',
+  'solar',
+  'neon',
+  'coaster',
+  'caldera',
+  'helix',
+  'orbit',
+  'vertigo',
+  'tempest',
+  'ember',
+  'cathedral',
+  'aurora',
+  'crystal',
+];
 const isTrack = (v: unknown): v is string =>
-  typeof v === 'string' && /^(meridian|helix|cathedral|random-\d{1,5})$/.test(v);
+  typeof v === 'string' && (POOL_TRACKS.includes(v) || /^random-\d{1,5}$/.test(v));
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /** Names are shown to others, so keep them short and printable. */

@@ -1,6 +1,6 @@
 import { HANDLING } from '@gz/config';
 import { emptyInput, loopDelta, type VehicleInput } from '@gz/game-core';
-import { makeProjection, sampleMain, type Frame, type Track } from '@gz/tracks';
+import { makeProjection, sampleMain, type Frame, type Obstacle, type Track } from '@gz/tracks';
 import { Vector3 } from 'three';
 import type { RaceSim, Racer } from './sim';
 
@@ -54,6 +54,7 @@ export class AiDriver {
   private reverse = 0;
   /** Side chosen for the barrier ahead, kept until it is passed. */
   private dodge = 0;
+  private ahead: Obstacle | null = null;
   private lastShiftFrom = -1;
 
   constructor(difficulty: Difficulty, seed: number) {
@@ -123,16 +124,26 @@ export class AiDriver {
         want = o.car.lat + (car.lat >= o.car.lat ? 3.4 : -3.4);
     }
     let dodging = false;
+    // One at a time, nearest first: steering for the barrier after next means hitting the next.
+    let next = track.obstacles[0];
+    let near = Infinity;
     for (const o of track.obstacles) {
       const d = loopDelta(car.s, o.s, L);
-      if (d < -3 || d > 190) continue;
+      if (d >= -3 && d < near) [next, near] = [o, d];
+    }
+    if (near <= 190) {
+      const [o, d] = [next, near];
+      if (o !== this.ahead) this.dodge = 0;
+      this.ahead = o;
       // Judge a moving barrier by where it will be on arrival.
       const eta = sim.time + Math.max(0, d) / Math.max(20, speed);
       const at = o.lat + (o.sweep ? Math.sin((eta * Math.PI * 2) / o.period) * o.sweep : 0);
       const reach = o.half[0] + 3;
       if (this.dodge || Math.abs(want - at) < reach) {
         let side = this.dodge;
-        if (!side || o.sweep) side = Math.abs(at) > 0.4 ? -Math.sign(at) : side || (car.lat >= at ? 1 : -1);
+        // Stay with a side once chosen, unless the barrier is swinging over to close it.
+        if (!side || (o.sweep && at * side > 1.4))
+          side = Math.abs(at) > 0.4 ? -Math.sign(at) : car.lat >= at ? 1 : -1;
         this.dodge = side;
         dodging = true;
         want = at + side * reach;

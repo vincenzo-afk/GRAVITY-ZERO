@@ -2,6 +2,7 @@ import { defaultStyle, RACE, tuned, VEHICLES, type CraftStyle } from '@gz/config
 import {
   emptyInput,
   formatTime,
+  goalText,
   GhostRecorder,
   RushClock,
   sampleGhost,
@@ -10,7 +11,7 @@ import {
   type GhostLap,
   type VehicleInput,
 } from '@gz/game-core';
-import type { Moves } from '@gz/game-core';
+import type { Moves, StageRun } from '@gz/game-core';
 import { AiDriver, RaceSim, type Racer } from '@gz/physics';
 import { getTrack, type Track } from '@gz/tracks';
 import { Object3D, Quaternion, Scene, Vector3, type Sprite, type WebGLRenderer } from 'three';
@@ -56,6 +57,7 @@ export interface Outcome {
   rows: () => ResultRow[];
   /** In a race, the finishing order so far. */
   order?: () => string[];
+  run: StageRun;
 }
 
 /** One run of one mode: owns the simulation and everything drawn from it. */
@@ -133,7 +135,7 @@ export class Session {
       // The player starts at the back of the grid.
       if (!attract) mi = entrants.push(entrant(choice.vehicle, settings.style, 'You')) - 1;
     }
-    const laps = attract || mode === 'practice' ? 0 : RACE.laps;
+    const laps = attract || mode === 'practice' ? 0 : (choice.laps ?? RACE.laps);
     this.sim = new RaceSim(this.track, entrants, {
       laps,
       infiniteEnergy: mode === 'practice',
@@ -147,7 +149,6 @@ export class Session {
 
     this.world = worldFor(this.track, detail, gl);
     this.world.enter(this.scene);
-    const colors = styles.map((s) => s.paint);
     this.flames = styles.map((s) => (s.flame === 0xffffff ? 0x9cc8ff : s.flame));
     const paint = liveries(styles, LIVERY_SLOTS);
     this.crafts = entrants.map(
@@ -157,7 +158,11 @@ export class Session {
     this.scene.add(this.fleet.group);
     const theme = themeFor(this.track.id);
     this.wet = (theme.wet ?? 0) > 0.6;
-    this.fx = new Effects(this.scene, colors, theme.weather);
+    this.fx = new Effects(
+      this.scene,
+      styles.map((s) => (s.trail === 0xffffff ? s.paint : s.trail)),
+      theme.weather,
+    );
     if (net) this.goOnline();
     this.poses = this.sim.racers.map((r) => ({
       p0: r.car.pos.clone(),
@@ -176,8 +181,21 @@ export class Session {
     if (this.hud) this.hud.onSay = () => this.say(Math.floor(Math.random() * PLAYER_SAYINGS));
     chase.snap(this.me.car.rot);
     this.banter = new Banter(this.sim);
+    if (this.hud && !net) this.introduce();
   }
 
+  /** The name of the place over the countdown, with what there is to win. */
+  private introduce() {
+    const { stage, beat } = this.choice;
+    this.hud!.introduce(
+      this.track.name,
+      stage
+        ? `Stage ${stage.id}. ${stage.goals.map(goalText).join('. ')}.`
+        : beat
+          ? `Beat ${beat.by}: ${formatTime(beat.lap)}`
+          : this.track.blurb,
+    );
+  }
   announce(text: string) {
     this.hud?.flash(text, 4);
   }
@@ -317,7 +335,7 @@ export class Session {
         dt,
         o.p.distanceTo(this.chase.camera.position),
       );
-      this.fx.trail(i, o.p, o.q);
+      this.fx.trail(i, o.p, o.q, thrust === 1, dt);
       // A rival right in front of the lens would hide the road.
       const close = r !== this.me && o.p.distanceToSquared(this.chase.camera.position) < 30;
       c.root.visible = !r.gone && !close;
@@ -375,6 +393,7 @@ export class Session {
         aimX,
         aimY,
         best: getRecords(this.choice.track).lap,
+        beat: this.choice.beat?.lap,
         rushLeft: this.rush?.left,
       });
     }
@@ -529,7 +548,12 @@ export class Session {
       else if (e.type === 'lap') {
         this.audio.lap();
         const best = submit(this.choice.track, 'lap', e.lapTime);
-        if (!this.rush)
+        const { beat } = this.choice;
+        if (beat && e.lapTime < beat.lap && !this.beaten) {
+          this.beaten = true;
+          this.hud?.flash(`You beat ${beat.by} by ${(beat.lap - e.lapTime).toFixed(3)} s`, 3, 'good');
+          this.fx.confetti(this.me.car.pos, this.me.car.vel, this.me.car.up);
+        } else if (!this.rush)
           this.hud?.flash(`${formatTime(e.lapTime)}${best ? '  New best lap' : ''}`, 2.4, best ? 'good' : '');
         this.live.textContent = `Lap ${e.lap}, ${formatTime(e.lapTime)}`;
         if (this.choice.mode === 'trial') {
@@ -553,9 +577,26 @@ export class Session {
     this.me.raceEvents.length = 0;
   }
 
+  private beaten = false;
   private finish() {
-    const { mode, track } = this.choice;
+    const { mode, track, beat } = this.choice;
     const p = this.me.progress;
+    const bestLap = p.lapTimes.length ? Math.min(...p.lapTimes) : undefined;
+    const run: StageRun = {
+      finished: p.finished,
+      place: this.sim.order().indexOf(this.me) + 1,
+      falls: this.tally.falls,
+      bestLap,
+      length: this.track.length,
+      top: this.tally.top,
+    };
+    const dare = beat
+      ? [
+          this.beaten
+            ? `You beat ${beat.by}'s lap of ${formatTime(beat.lap)}.`
+            : `${beat.by}'s lap of ${formatTime(beat.lap)} still stands.`,
+        ]
+      : [];
     this.endAt = this.sim.time + 1.8;
     const laps = (): ResultRow[] =>
       p.lapTimes.map((t, i) => ({
@@ -566,12 +607,16 @@ export class Session {
       }));
     if (mode === 'race') {
       this.outcome = {
+        run,
         order: () => this.sim.order().map((r) => r.name),
         title: () => {
           const place = this.sim.order().indexOf(this.me);
           return place ? `You finished ${['1st', '2nd', '3rd', '4th', '5th', '6th'][place]}` : 'You won';
         },
-        lines: [`Fastest lap ${formatTime(Math.min(...p.lapTimes))}. ${goal(track, getRecords(track).lap)}.`],
+        lines: [
+          ...dare,
+          `Fastest lap ${formatTime(Math.min(...p.lapTimes))}. ${goal(track, getRecords(track).lap)}.`,
+        ],
         rows: () =>
           this.sim.order().map((r, i) => ({
             place: String(i + 1),
@@ -583,21 +628,28 @@ export class Session {
     } else if (mode === 'rush' && !p.finished) {
       this.hud?.flash('Out of time', 2);
       this.outcome = {
+        run,
         title: () => 'Out of time',
         lines: [`You reached lap ${p.lap + 1} of ${p.laps}.`],
         rows: laps,
       };
     } else {
       const kind = mode === 'rush' ? 'rush' : 'race';
-      const best = submit(track, kind, p.finishTime);
+      // Records are for the usual three laps.
+      const usual = p.laps === RACE.laps;
+      const best = usual && submit(track, kind, p.finishTime);
       const record = getRecords(track)[kind] ?? p.finishTime;
       this.outcome = {
+        run,
         title: () => formatTime(p.finishTime),
         lines: [
+          ...dare,
           ...(mode === 'trial' ? [`${goal(track, getRecords(track).lap)}.`] : []),
-          best
-            ? 'A new record for this track.'
-            : `${(p.finishTime - record).toFixed(3)} s off your record of ${formatTime(record)}.`,
+          ...(best
+            ? ['A new record for this track.']
+            : usual
+              ? [`${(p.finishTime - record).toFixed(3)} s off your record of ${formatTime(record)}.`]
+              : []),
         ],
         rows: laps,
       };

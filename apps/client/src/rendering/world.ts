@@ -9,6 +9,7 @@ import { setLight, litePbr } from './lit';
 import { bakeGi, type Caster } from './gi';
 import { bakeCourse, shaded } from './shade';
 import { palette, themeFor, type Theme } from './palette';
+import { Scenery } from './scenery';
 import { BOARD_COUNT, boardMap, deckMaps, groundMap, moonMap, skyMap, softDot, towerMaps } from './textures';
 
 /** Streets sit this far down; the course is an elevated structure above them. */
@@ -74,14 +75,15 @@ export class World {
   private activeGate = -1;
   private shade: ReturnType<typeof bakeCourse>;
   private bounce: ReturnType<typeof bakeGi>;
-  private towers!: { mesh: THREE.InstancedMesh; at: Float32Array; tint: Float32Array; order: number[] };
+  private scenery: Scenery | null = null;
+  private towers?: { mesh: THREE.InstancedMesh; at: Float32Array; tint: Float32Array; order: number[] };
   private sorted = new THREE.Vector3(Infinity, 0, 0);
   private right = new THREE.Vector3();
   private above = new THREE.Vector3();
   private sky: THREE.Group;
   private clouds: Clouds;
   private flat: THREE.WebGLRenderTarget | null = null;
-  private ground: THREE.Mesh;
+  private ground: THREE.Mesh | null = null;
   private theme: Theme;
   private sunDir: THREE.Vector3;
   private pads: THREE.Mesh;
@@ -156,14 +158,20 @@ export class World {
     this.buildObstacles(pal);
     this.clouds = new Clouds(gl, theme, this.sunDir, detail, !gpu.software);
     this.sky = this.buildSky(detail ? 2048 : 1024, gl);
-    this.ground = this.buildGround();
+    const city = (theme.place ?? 'city') === 'city';
+    if (city) this.ground = this.buildGround();
+    else {
+      this.scenery = new Scenery(track, theme, this.sunDir, detail, (p) => this.solid(p));
+      this.group.add(this.scenery.group);
+    }
     this.furniture();
     this.ribs(under);
-    casters.push({
-      mesh: this.structures(detail ? 300 : 120),
-      // Windows are darker than the walls around them.
-      colour: new THREE.Color(theme.towers).multiplyScalar(0.7),
-    });
+    if (city)
+      casters.push({
+        mesh: this.structures(detail ? 300 : 120),
+        // Windows are darker than the walls around them.
+        colour: new THREE.Color(theme.towers).multiplyScalar(0.7),
+      });
     const reach = new THREE.Box3();
     for (const s of track.surfaces) reach.expandByPoint(s.min).expandByPoint(s.max);
     reach.expandByScalar(40);
@@ -180,7 +188,8 @@ export class World {
     this.above.crossVectors(this.sunDir, this.right);
     if (detail) this.reflections(gl);
     // Nothing here moves except what update() touches, so skip the per-frame matrix work.
-    const moving = new Set<THREE.Object3D>([this.sky, this.ground, this.sun, this.sun.target]);
+    const moving = new Set<THREE.Object3D>([this.sky, this.sun, this.sun.target]);
+    if (this.ground) moving.add(this.ground);
     for (const o of this.obstacles) moving.add(o.mesh);
     for (const o of this.group.children) {
       if (moving.has(o)) continue;
@@ -191,7 +200,10 @@ export class World {
 
   /** Put this world into a race's scene. A world outlives the race, so "Go again" is instant. */
   enter(scene: THREE.Scene) {
-    scene.fog = new THREE.Fog(this.theme.horizon, 120, 1250);
+    // Nothing to fade into where there is no air.
+    scene.fog = this.theme.space
+      ? new THREE.Fog(this.theme.horizon, 500, 6000)
+      : new THREE.Fog(this.theme.horizon, 120, 1250);
     scene.background = new THREE.Color(this.theme.horizon);
     if (this.env) {
       scene.environment = this.env.texture;
@@ -297,7 +309,7 @@ export class World {
     const w = s.width / 2;
     const shift = this.track.shifts.find((n) => n.fromSurface === s.id);
     const tone = (f: Frame, k: THREE.Color) => {
-      k.set(pal.track);
+      k.set(this.theme.edge ?? pal.track);
       if (s.optional) k.set(pal.signal).multiplyScalar(0.8);
       if (shift && f.s > shift.from) {
         // The edge lights themselves count down the surface that is running out.
@@ -514,7 +526,7 @@ export class World {
     const t = this.theme;
     const group = new THREE.Group();
     // Drawn after the course, so hidden sky costs nothing.
-    const map = skyMap({ ...t, sun: this.sunDir }, width);
+    const map = skyMap({ ...t, sun: this.sunDir, city: (t.place ?? 'city') === 'city' }, width);
     const dome = new THREE.Mesh(
       new THREE.SphereGeometry(2300, 32, 24),
       gpu.software
@@ -549,17 +561,18 @@ export class World {
     // The baked sky already glows, so small GPUs skip this screen-wide layer.
     if (this.detail) halo(1100, t.night ? 0.13 : 0.3);
     if (!t.night) halo(150, gpu.software ? 5 * this.clouds.clear(this.sunDir) : 5);
-    if (!gpu.software) {
+    if (!gpu.software && !t.space) {
       // Nearer than the moon, and drawn after everything else in the sky.
       const layer = this.clouds.mesh(1750);
       layer.renderOrder = 13;
       group.add(layer);
     }
-    if (t.night) {
+    if (t.night && t.place !== 'cavern') {
       const pts: number[] = [];
       for (let i = 0; i < (this.detail ? 1400 : 350); i++) {
         v.randomDirection();
-        pts.push(v.x * 2100, Math.abs(v.y) * 2100 + 60, v.z * 2100);
+        if (!t.space) v.y = Math.abs(v.y) + 0.03;
+        pts.push(v.x * 2100, v.y * 2100, v.z * 2100);
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
@@ -690,7 +703,7 @@ export class World {
       for (let i = 4; i < s.frames.length - 5; i += 10) {
         const side = n % 2 ? 1 : -1;
         n++;
-        if (closed(i, side)) lamps.push({ f: s.frames[i], side, w: s.width / 2 });
+        if (!this.theme.space && closed(i, side)) lamps.push({ f: s.frames[i], side, w: s.width / 2 });
         if (!closed(i + 2, -side) || !closed(i + 5, -side)) continue;
         const row = n % BOARD_COUNT;
         const x = -side * (s.width / 2 + 0.3);
@@ -869,7 +882,7 @@ export class World {
 
   /** Draw near towers first, so the ones they hide are skipped before any pixel work. */
   private sortTowers(eye: THREE.Vector3) {
-    if (this.sorted.distanceToSquared(eye) < 900) return;
+    if (!this.towers || this.sorted.distanceToSquared(eye) < 900) return;
     this.sorted.copy(eye);
     const { mesh, at, tint, order } = this.towers;
     const far = (i: number) => (at[i * 16 + 12] - eye.x) ** 2 + (at[i * 16 + 14] - eye.z) ** 2;
@@ -900,8 +913,11 @@ export class World {
     this.clouds.update(time, camera.position);
     this.sky.position.copy(camera.position);
     // The street plane follows in whole tiles, so the pattern never appears to slide.
-    this.ground.position.x = Math.round(camera.position.x / GROUND_TILE) * GROUND_TILE;
-    this.ground.position.z = Math.round(camera.position.z / GROUND_TILE) * GROUND_TILE;
+    if (this.ground) {
+      this.ground.position.x = Math.round(camera.position.x / GROUND_TILE) * GROUND_TILE;
+      this.ground.position.z = Math.round(camera.position.z / GROUND_TILE) * GROUND_TILE;
+    }
+    this.scenery?.update(time, camera.position);
     for (const o of this.obstacles)
       obstaclePose(this.track, this.track.obstacles[o.i], time, o.mesh.position, o.mesh.quaternion);
     (this.pads.material as THREE.MeshBasicMaterial).color.setScalar(0.78 + 0.22 * Math.sin(time * 9));

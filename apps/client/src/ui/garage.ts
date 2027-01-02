@@ -16,6 +16,10 @@ const PAINTS: [string, number][] = [
   ['White', 0xe6eaed],
   ['Silver', 0x8d979f],
   ['Black', 0x1d2126],
+  ['Lime', 0xa8e02f],
+  ['Gold', 0xc9962e],
+  ['Magenta', 0xd42fb8],
+  ['Navy', 0x1c2f66],
 ];
 const FLAMES: [string, number][] = [
   ['Blue', 0xffffff],
@@ -23,6 +27,17 @@ const FLAMES: [string, number][] = [
   ['Pink', 0xff70a0],
   ['Green', 0x90ff70],
   ['Gold', 0xffc040],
+  ['Red', 0xff5040],
+  ['Aqua', 0x50ffe0],
+];
+const TRAILS: [string, number][] = [
+  ['Same as the paint', 0xffffff],
+  ['Cyan', 0x45cfee],
+  ['Violet', 0x9a6bff],
+  ['Pink', 0xff5ab0],
+  ['Red', 0xff4a3a],
+  ['Gold', 0xffb340],
+  ['Green', 0x5dff90],
 ];
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
@@ -37,7 +52,7 @@ export function garage(menu: Menu, changed: () => void, back: () => void) {
     legend: string,
     name: string,
     list: [string, number][],
-    key: 'paint' | 'trim' | 'flame',
+    key: 'paint' | 'trim' | 'flame' | 'trail',
   ) =>
     menu.radios(
       name,
@@ -48,7 +63,7 @@ export function garage(menu: Menu, changed: () => void, back: () => void) {
         body: [
           el('i', {
             class: 'swatch',
-            style: `--c:${key === 'flame' && c === 0xffffff ? '#6fb4ff' : hex(c)}`,
+            style: `--c:${c !== 0xffffff ? hex(c) : key === 'flame' ? '#6fb4ff' : hex(s.paint)}`,
           }),
           el('span', { class: 'sr' }, label),
         ],
@@ -59,6 +74,21 @@ export function garage(menu: Menu, changed: () => void, back: () => void) {
         apply();
       },
       'swatches',
+    );
+  /** Any colour at all, for those the ready-made ones do not suit. */
+  const own = (label: string, key: 'paint' | 'trim' | 'trail') =>
+    el(
+      'label',
+      { class: 'line' },
+      label,
+      el('input', {
+        type: 'color',
+        value: hex(key === 'trail' && s.trail === 0xffffff ? s.paint : s[key]),
+        onchange: (e: Event) => {
+          s[key] = parseInt((e.target as HTMLInputElement).value.slice(1), 16);
+          apply();
+        },
+      }),
     );
   const words = <T extends string>(
     legend: string,
@@ -92,7 +122,9 @@ export function garage(menu: Menu, changed: () => void, back: () => void) {
         (v) => (menu.choice.vehicle = settings.vehicle = v),
       ),
       swatches('Paint', 'g-paint', PAINTS, 'paint'),
+      own('Paint of your own', 'paint'),
       swatches('Second colour', 'g-trim', PAINTS, 'trim'),
+      own('Second colour of your own', 'trim'),
       words(
         'Pattern',
         'g-pattern',
@@ -101,6 +133,8 @@ export function garage(menu: Menu, changed: () => void, back: () => void) {
         (v) => (s.pattern = +v),
       ),
       swatches('Exhaust', 'g-flame', FLAMES, 'flame'),
+      swatches('Ribbon behind', 'g-trail', TRAILS, 'trail'),
+      own('Ribbon of your own', 'trail'),
       words<Wing>(
         'Rear wing',
         'g-wing',

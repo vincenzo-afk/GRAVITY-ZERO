@@ -4,14 +4,22 @@ import '@fontsource/saira-condensed/latin-700.css';
 import './style.css';
 import { VEHICLES } from '@gz/config';
 import {
+  addStars,
+  ALL_STAGES,
   award,
   CUP_RACES,
   cupTable,
   emptyInput,
+  formatTime,
   grant,
+  hasStar,
+  lapsFor,
   medalFor,
   PLAYER_SAYINGS,
+  readChallenge,
+  starsFor,
   type Cup,
+  type Stage,
 } from '@gz/game-core';
 import { AiDriver, initPhysics } from '@gz/physics';
 import { getTrack, randomId, seedOf, TRACK_IDS, type TrackId } from '@gz/tracks';
@@ -33,15 +41,20 @@ import {
   records,
   saveCareer,
   saveCup,
+  saveStars,
   settings,
+  stars,
 } from './settings';
+import { inviteTo, linksOut, share } from './share';
 import { arrange } from './ui/arrange';
 import { cupScreen } from './ui/career';
 import { garage } from './ui/garage';
 import { loading } from './ui/loading';
-import { Menu } from './ui/menu';
+import { el } from './ui/dom';
+import { Menu, type ResultAction } from './ui/menu';
 import { MenuPad } from './ui/pad';
 import { joinScreen, lobbyScreen, poolScreen, trackOf } from './ui/online';
+import { goalList, nextStage, stagesScreen } from './ui/stages';
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const hudRoot = document.getElementById('hud')!;
@@ -80,6 +93,11 @@ async function boot() {
   let menuShow: Session | null = null;
   /** The track of the cup race being driven, if it is one. */
   let cup: Cup | null = null;
+  /** The stage being driven, if it is one. */
+  let stage: Stage | null = null;
+  const real = (id: string) => seedOf(id) !== null || (TRACK_IDS as string[]).includes(id);
+  /** A lap somebody sent a link to. It stands until the page is closed. */
+  const dare = readChallenge(location.search, real);
   const finished = (o: Outcome, s: Session) => {
     const fell = s.tally.falls > 0;
     const order = o.order?.();
@@ -113,11 +131,31 @@ async function boot() {
       if (race) net?.send({ t: 'back' });
       race = null;
     }
+    const laps = (track: string) => lapsFor(getTrack(track as TrackId).length, settings.raceLength);
+    const { track } = menu.choice;
     const choice = race
       ? { ...menu.choice, mode: 'race' as const, track: race.track as TrackId, difficulty: race.difficulty }
-      : cup && !attract
-        ? { ...menu.choice, mode: 'race' as const, track: cup.tracks[cup.done] as TrackId }
-        : menu.choice;
+      : stage && !attract
+        ? {
+            ...menu.choice,
+            mode: stage.mode,
+            track: stage.track as TrackId,
+            difficulty: stage.rivals,
+            laps: stage.laps,
+            stage,
+          }
+        : cup && !attract
+          ? {
+              ...menu.choice,
+              mode: 'race' as const,
+              track: cup.tracks[cup.done] as TrackId,
+              laps: laps(cup.tracks[cup.done]),
+            }
+          : {
+              ...menu.choice,
+              laps: menu.choice.mode === 'race' ? laps(track) : undefined,
+              beat: dare?.track === track ? dare : undefined,
+            };
     session = new Session(
       choice,
       attract,
@@ -140,7 +178,8 @@ async function boot() {
       state = 'results';
       input.enabled = false;
       over = false;
-      redraw = menu.results(o.title, [...o.lines, ...finished(o, run)], o.rows, after(o));
+      const news = finished(o, run);
+      redraw = menu.results(o.title, [...o.lines, ...news], o.rows, ...after(o, run));
       hudRoot.hidden = true;
     };
   };
@@ -154,13 +193,99 @@ async function boot() {
       /* iPhones refuse both. The game plays in any shape of window. */
     }
   };
-  /** What follows the results, where that is not simply another go. */
-  const after = (o: Outcome) => {
-    if (race) return { label: 'Back to the lobby', go: lobby, leave: true };
-    if (!cup) return undefined;
-    return {
+  const pickStage = (at?: Stage) => {
+    if (stage) {
+      stage = null;
+      open(true);
+      audio.suspend(false);
+    }
+    state = 'menu';
+    input.enabled = false;
+    over = false;
+    redraw = null;
+    stagesScreen(
+      menu,
+      (s) => {
+        stage = s;
+        void play();
+      },
+      () => menu.main(),
+      at,
+    );
+  };
+  /** What the player can do after the results, and anything more there is to show. */
+  const after = (o: Outcome, s: Session): [ResultAction[], Node?] => {
+    const again = { label: 'Go again', go: () => void play() };
+    const leave = { label: 'Menu', go: () => quit() };
+    if (race)
+      return [
+        [
+          { label: 'Back to the lobby', go: lobby },
+          { ...leave, label: 'Leave' },
+        ],
+      ];
+    if (stage) {
+      const now = stage;
+      const won = starsFor(now, o.run);
+      const fresh = addStars(stars, now.id, won);
+      if (fresh) saveStars();
+      if (ALL_STAGES.every((x) => stars[x.id] === 7)) portal.celebrate();
+      const next = nextStage(now);
+      const on = {
+        label: 'Next stage',
+        go: () => {
+          stage = next;
+          void play();
+        },
+      };
+      const list = { label: 'All stages', go: () => pickStage(now) };
+      const all = now.goals.every((_, i) => hasStar(stars, now.id, i));
+      // Whoever won all there is to win here wants the next one. Others may like another try.
+      const order = !next ? [again] : all || won[0] ? [on, again] : [again, on];
+      return [
+        [...order, list],
+        goalList(
+          now,
+          now.goals.map((_, i) => hasStar(stars, now.id, i)),
+        ),
+      ];
+    }
+    if (!cup) {
+      const { track, mode } = s.choice;
+      const lap = o.run.bestLap;
+      return [
+        [
+          again,
+          ...(seedOf(track) === null
+            ? []
+            : [
+                {
+                  label: 'Next random map',
+                  go: () => {
+                    menu.useRandom();
+                    void play();
+                  },
+                },
+              ]),
+          ...(linksOut && lap && mode !== 'practice'
+            ? [
+                {
+                  label: 'Challenge a friend',
+                  go: (b: HTMLElement) =>
+                    void share(
+                      `Beat my lap of ${formatTime(lap)} on ${getTrack(track).name} in GRAVITY ZERO`,
+                      inviteTo(track, lap),
+                      b,
+                    ),
+                },
+              ]
+            : []),
+          leave,
+        ],
+      ];
+    }
+    const standings = {
       label: 'Cup standings',
-      leave: false,
       go: () => {
         const order = o.order!();
         const now = (cup = award(cup!, order));
@@ -176,6 +301,13 @@ async function boot() {
         cupScreen(menu, now, order, over ? leave : () => void play(), leave);
       },
     };
+    return [[standings]];
+  };
+  /** Three places drawn from all there are, gentlest first, and then a map nobody has seen. */
+  const cupTracks = () => {
+    const pool = [...TRACK_IDS];
+    while (pool.length > CUP_RACES - 1) pool.splice(Math.floor(Math.random() * pool.length), 1);
+    return [...pool, randomId()];
   };
   /** Each load cancels the one before it. */
   let loads = 0;
@@ -197,17 +329,24 @@ async function boot() {
       if (id !== loads) return;
       menu.hide();
     }
-    if (race) cup = null;
-    else if (menu.choice.mode !== 'cup') cup = null;
+    if (race) stage = null;
+    if (race || stage || menu.choice.mode !== 'cup') cup = null;
     else if (!cup || cup.done >= CUP_RACES) {
-      cup = getCup() ?? { done: 0, tracks: [...TRACK_IDS, randomId()], points: {} };
+      cup = getCup() ?? { done: 0, tracks: cupTracks(), points: {} };
       saveCup(cup);
     }
-    const track = (race?.track ?? cup?.tracks[cup.done] ?? menu.choice.track) as TrackId;
+    const track = (race?.track ?? stage?.track ?? cup?.tracks[cup.done] ?? menu.choice.track) as TrackId;
     const wait = !standing(track);
     if (wait) {
       loading.show(getTrack(track).name);
-      loading.step(0.2, cup ? `Zero Cup, race ${cup.done + 1} of ${CUP_RACES}` : 'Building the course');
+      loading.step(
+        0.2,
+        stage
+          ? `Stage ${stage.id}`
+          : cup
+            ? `Zero Cup, race ${cup.done + 1} of ${CUP_RACES}`
+            : 'Building the course',
+      );
       await loading.paint();
       if (id !== loads) return;
     }
@@ -257,6 +396,7 @@ async function boot() {
   };
   const quit = () => {
     portal.playing(false);
+    if (stage) return pickStage(stage);
     cup = null;
     net?.leave();
     net = null;
@@ -268,7 +408,11 @@ async function boot() {
     menu.main();
   };
   const menu = new Menu(menuRoot, {
-    onStart: () => void play(),
+    onStart: () => {
+      stage = null;
+      void play();
+    },
+    onStages: () => pickStage(),
     onRestart: () => void play(),
     onResume: resume,
     onTrack: () => open(true),
@@ -429,10 +573,45 @@ async function boot() {
   await loading.paint();
   loading.hide();
   if (demo) void play();
+  else if (dare)
+    menu.show(
+      'sheet small',
+      el(
+        'div',
+        { class: 'panel' },
+        el('h2', {}, `${dare.by} dares you`),
+        el('p', {}, `Lap ${getTrack(dare.track as TrackId).name} in under ${formatTime(dare.lap)}.`),
+        el(
+          'p',
+          { class: 'note' },
+          device.touch
+            ? 'The long pad on the left steers, and the arrows shift gravity when edges turn amber.'
+            : `${keyName(settings.keys.accelerate)} goes, ${keyName(settings.keys.left)} and ${keyName(settings.keys.right)} steer, and the arrow keys shift gravity when edges turn amber.`,
+        ),
+        el(
+          'div',
+          { class: 'actions' },
+          el(
+            'button',
+            {
+              class: 'go',
+              'data-first': true,
+              onclick: () => {
+                menu.choice.mode = 'trial';
+                void play();
+              },
+            },
+            'Accept',
+          ),
+          el('button', { onclick: () => menu.main() }, 'Menu'),
+        ),
+      ),
+    );
   else if (multiplayer && q.get('room')) join(q.get('room')!.slice(0, 4).toUpperCase());
   else
     menu.title(() => {
       if (!portal.quickStart || career.races) return menu.main();
+      stage = ALL_STAGES[0];
       void play().then(() =>
         session.announce(
           device.touch

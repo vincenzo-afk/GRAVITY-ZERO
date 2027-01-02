@@ -1,7 +1,16 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { defaultStyle, sanitizeStyle, SETUPS, tuned, VEHICLES } from '@gz/config';
-import { cleanName, cleanState, Lobby, STATE_SIZE, type RoomInfo, type ToClient } from '@gz/game-core';
+import {
+  cleanName,
+  cleanState,
+  Lobby,
+  POOL_TRACKS,
+  STATE_SIZE,
+  type RoomInfo,
+  type ToClient,
+} from '@gz/game-core';
+import { TRACK_IDS } from '@gz/tracks';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { attachRaces } from '../server/socket';
 
@@ -9,6 +18,9 @@ const join = (room = '', name = 'A') => ({ t: 'join', room, name, vehicle: 'come
 const state = Array<number>(STATE_SIZE).fill(1);
 
 describe('cleaning what strangers send', () => {
+  it('knows every track there is', () => {
+    expect([...POOL_TRACKS].sort()).toEqual([...TRACK_IDS].sort());
+  });
   it('makes any style legal', () => {
     expect(sanitizeStyle({ paint: -1, pattern: 99, wing: 'x', number: 4.5, setup: null })).toEqual(
       defaultStyle(),

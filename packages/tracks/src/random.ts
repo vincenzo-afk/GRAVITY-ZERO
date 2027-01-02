@@ -1,7 +1,9 @@
 import { Vector3 } from 'three';
 import { TrackBuilder } from './builder';
+import { dice, type Dice } from './dice';
 import type { ShiftKind, Track } from './geometry';
 import { measureTrack } from './measure';
+import { piece } from './worlds';
 
 const FIRST = [
   'Amber',
@@ -29,38 +31,22 @@ const LAST = [
 ];
 export const MAX_SEED = 99999;
 
-/** Small, fast and identical everywhere (mulberry32). */
-function dice(seed: number) {
-  let a = seed >>> 0;
-  const next = () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  return {
-    next,
-    range: (lo: number, hi: number) => lo + next() * (hi - lo),
-    chance: (p: number) => next() < p,
-    pick: <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)],
-  };
-}
-type Dice = ReturnType<typeof dice>;
-
 const side = new Vector3();
 
-/** Bend the route by compass heading, whatever surface it is on. Positive turns right. */
-function corner(b: TrackBuilder, degrees: number, radius: number) {
-  const { f, u } = b.cursor;
-  if (Math.abs(u.y) > 0.7) b.turn(degrees * Math.sign(u.y), radius);
-  else {
-    // On a wall the surface itself curls, so steering left or right becomes pitch.
-    side.set(-f.z, 0, f.x);
-    b.pitch(degrees * (u.dot(side) >= 0 ? 1 : -1), Math.max(95, radius));
-  }
-}
-
-type Feature = 'shift' | 'jump' | 'hill' | 'chicane' | 'corkscrew' | 'barrier' | 'boost' | 'charge';
+type Feature =
+  | 'shift'
+  | 'jump'
+  | 'hill'
+  | 'chicane'
+  | 'corkscrew'
+  | 'barrier'
+  | 'boost'
+  | 'charge'
+  | 'loop'
+  | 'slalom'
+  | 'leaps'
+  | 'float'
+  | 'high';
 
 function lay(b: TrackBuilder, kind: Feature, d: Dice) {
   switch (kind) {
@@ -80,9 +66,9 @@ function lay(b: TrackBuilder, kind: Feature, d: Dice) {
     }
     case 'chicane': {
       const a = d.range(18, 30) * (d.chance(0.5) ? 1 : -1);
-      corner(b, a, 115);
+      b.corner(a, 115);
       b.straight(24);
-      corner(b, -a, 115);
+      b.corner(-a, 115);
       b.straight(20);
       break;
     }
@@ -104,6 +90,8 @@ function lay(b: TrackBuilder, kind: Feature, d: Dice) {
     case 'charge':
       b.straight(40).zone('charge', 14, 0, 9, 8);
       break;
+    default:
+      piece[kind](b, d);
   }
 }
 
@@ -117,7 +105,7 @@ function attempt(seed: number, d: Dice, name: string): Track | null {
   });
   const way = d.chance(0.5) ? 1 : -1;
   const tight = [95, 84, 76][level];
-  let shifts = [2, 3, 4][level];
+  let shifts = [2, 4, 5][level];
 
   b.straight(d.range(200, 250)).zone('boost', 12, d.range(-3, 3), 4, 50);
   if (d.chance(0.6)) b.alternate('ceiling', 60, 190, 2);
@@ -125,18 +113,29 @@ function attempt(seed: number, d: Dice, name: string): Track | null {
   // Three or four corners the same way round; close() supplies the last one.
   const corners = d.chance(0.55) ? 3 : 4;
   let left = d.range(255, 285);
-  const bag: Feature[] = ['jump', 'hill', 'chicane', 'corkscrew', 'barrier', 'boost', 'charge'];
+  const bag: Feature[] = [
+    'jump',
+    'hill',
+    'chicane',
+    'corkscrew',
+    'barrier',
+    'boost',
+    'charge',
+    'high',
+    'loop',
+  ];
+  if (level) bag.push('leaps', 'slalom', 'float');
   for (let c = corners; c > 0; c--) {
     const a = c === 1 ? left : (left / c) * d.range(0.8, 1.2);
     left -= a;
-    corner(b, a * way, d.range(tight, tight + 22));
+    b.corner(a * way, d.range(tight, tight + 22));
     b.checkpoint().straight(d.range(20, 40));
     if (shifts > 0 && (d.chance(0.8) || shifts >= c)) {
       lay(b, 'shift', d);
       shifts--;
     }
     // Never the same surprise twice on one map, until the bag runs out.
-    for (let n = d.chance(0.6) ? 1 : 2; n > 0 && bag.length; n--)
+    for (let n = d.chance(0.5) ? 2 : 3; n > 0 && bag.length; n--)
       lay(b, bag.splice(Math.floor(d.next() * bag.length), 1)[0], d);
     if (shifts >= c && c > 1) {
       lay(b, 'shift', d);
@@ -147,7 +146,7 @@ function attempt(seed: number, d: Dice, name: string): Track | null {
   const { p, f } = b.cursor;
   const gap = p.length();
   if (
-    b.s > 2700 ||
+    b.s > 4700 ||
     gap < 130 ||
     gap > 620 ||
     Math.abs(p.y) > 110 ||
@@ -157,7 +156,7 @@ function attempt(seed: number, d: Dice, name: string): Track | null {
   const t = b.close(d.range(0.9, 1.25));
   let low = Infinity;
   for (const s of t.surfaces) low = Math.min(low, s.min.y);
-  if (t.length < 1400 || low < -130) return null;
+  if (t.length < 2400 || low < -130) return null;
   const m = measureTrack(t);
   return m.minRadius > 62 && m.clearance > 46 && m.maxTwist < 1.7 ? t : null;
 }

@@ -7,3 +7,5 @@ export * from './rush';
 export * from './net';
 export * from './career';
 export * from './banter';
+export * from './stages';
+export * from './challenge';

@@ -19,9 +19,17 @@ After a change run `pnpm track:report`. Keep arcs above 50 m radius and leave at
 shift. End the route facing roughly toward the start, or `close()` will make a hairpin. Then run `pnpm test`,
 which attempts every shift in every craft and races the AI on every track.
 
+## The long courses
+
+`worlds.ts` holds eleven recipes: a list of pieces (shifts, jumps, loops, slaloms) with three bends between them. Small
+amounts are rolled from a seed. `pnpm tsx tools/find-course.ts caldera 45` tries seeds for 45 seconds and prints those
+that drive cleanly; put the best one in the recipe. What stands around a course is built in
+`apps/client/src/rendering/scenery.ts`, chosen by `place` in `palette.ts`. A new track also needs its id in `TRACK_IDS`,
+in `POOL_TRACKS` for multiplayer, and in at least one stage in `packages/game-core/src/stages.ts`. Tests check all three.
+
 ## Random maps
 
 `random.ts` writes the same directions from a seed: corners that add up to a loop, with shifts, jumps, corkscrews,
 chicanes and barriers between them. A layout that crosses itself, bends too tightly or twists too fast is thrown
-away and the next one tried. The seed also picks the weather and the skyline. After changing it, run
+away and the next one tried. The seed also picks the place and its weather. After changing it, run
 `pnpm tsx tools/random-report.ts 0 40`, which races the AI on each map and lists any crashes.

@@ -16,13 +16,15 @@ Race five computer drivers who draft, block and tease you, or race alone against
 
 **What is in the game**
 
-- Three tracks: a city at golden hour, a foundry in blown dust and a moonlit night
-- Endless random maps, each with its own weather and a number you can share
-- Five modes: race, the four-race Zero Cup, time trial, checkpoint run and practice
+- Fourteen tracks in fourteen places: among the planets, in orbit, across a volcano, on a roller coaster, over the sea, through a canyon, under the northern lights, in a crystal cavern and more
+- Thirty stages with ninety stars to win
+- Endless random maps, each with its own place, weather and a number you can share
+- Five more modes: race, the four-race Zero Cup, time trial, checkpoint run and practice
+- Races of five minutes or more, or a three-lap sprint when time is short
 - Six craft that differ in speed, grip and how fast they shift gravity
-- A garage for paint, patterns, numbers, exhausts, wings and setup
+- A garage for any paint you like, twelve patterns, numbers, exhausts, ribbons of light, wings and setup
 - Medals, records and awards, saved in your browser
-- Keyboard and mouse, gamepad or touch, with keys you can change
+- Keyboard and mouse, gamepad or touch, each with settings of its own. Move and resize every on-screen button
 
 **Made for comfort too:** fall protection for late shifts, a calmer camera, and high-visibility colours.
 
