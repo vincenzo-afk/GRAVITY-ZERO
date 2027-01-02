@@ -41,9 +41,11 @@ import {
   records,
   saveCareer,
   saveCup,
+  saveSettings,
   saveStars,
   settings,
   stars,
+  tryResolution,
 } from './settings';
 import { inviteTo, linksOut, share } from './share';
 import { arrange } from './ui/arrange';
@@ -66,7 +68,18 @@ async function boot() {
   await initPhysics();
   loading.step(0.5, 'Preparing graphics');
   await loading.paint();
+  tryResolution();
   const renderer = new Renderer(canvas);
+  renderer.onLost = () => {
+    const fixed = settings.resolution !== 'auto';
+    settings.resolution = 'auto';
+    saveSettings();
+    loading.fail(
+      fixed
+        ? 'The graphics card could not hold a picture this large, so the resolution is back on Automatic. Reload the page to go on.'
+        : 'The graphics card stopped drawing. Reload the page to go on.',
+    );
+  };
   const chase = new ChaseCamera();
   const audio = new AudioEngine();
   portal.onMute = () => audio.applyVolume();
@@ -407,6 +420,8 @@ async function boot() {
     audio.suspend(false);
     menu.main();
   };
+  const look = () => [settings.quality, settings.resolution, settings.fps, settings.bloom].join();
+  let drawn = look();
   const menu = new Menu(menuRoot, {
     onStart: () => {
       stage = null;
@@ -429,7 +444,12 @@ async function boot() {
       input.touch.apply();
       input.touch.startTilt();
       audio.applyVolume();
-      renderer.applyQuality();
+      // Building the picture's buffers again takes a moment, so not for every move of a volume slider.
+      if (look() !== drawn) {
+        drawn = look();
+        tryResolution();
+        renderer.applyQuality();
+      }
       hudRoot.style.setProperty('--hud', String(settings.hudScale));
     },
     click: () => {
@@ -628,7 +648,30 @@ async function boot() {
   let frames = 0;
   const fps = document.getElementById('fps')!;
   const pad = new MenuPad(menuRoot);
+  let due = 0;
+  let beat = last;
+  const beats: number[] = [];
+  /** Works out how often the screen can show a new picture, from the shortest waits between them. */
+  const listen = (now: number) => {
+    beats.push(now - beat);
+    beat = now;
+    if (beats.length < 90) return;
+    const quick = beats.sort((a, b) => a - b)[9];
+    beats.length = 0;
+    // A slow device says nothing about its screen.
+    if (quick < 3 || quick > 21) return;
+    const rate = 1000 / quick;
+    const near = [60, 75, 90, 120, 144, 165, 240].find((r) => Math.abs(r - rate) < r * 0.06);
+    gpu.hz = Math.max(gpu.hz, near ?? Math.round(rate));
+  };
   const frame = (now: number) => {
+    listen(now);
+    if (settings.fps) {
+      // Leave pictures out evenly. Screens are never quite on time, so a little early counts.
+      const gap = 1000 / settings.fps;
+      if (now < due - gap * 0.1) return void requestAnimationFrame(frame);
+      due = now - due > gap ? now + gap : due + gap;
+    }
     if (input.enabled || state === 'load' || menu.capturing) pad.reset();
     else pad.poll(now);
     const ms = Math.max(0, now - last);

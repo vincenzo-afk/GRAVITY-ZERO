@@ -159,6 +159,9 @@ export class Menu {
   main() {
     homeScreen(this, this.hooks);
   }
+  focus(at: string) {
+    this.root.querySelector<HTMLElement>(at)?.focus({ preventScroll: true });
+  }
   /** Brings the chosen card into view. */
   reveal() {
     const on =

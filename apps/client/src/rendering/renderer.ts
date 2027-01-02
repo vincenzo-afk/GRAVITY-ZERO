@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { gpu, isMobile } from '../device';
-import { settings } from '../settings';
+import { canDraw, gpu, isMobile, pixelsOf } from '../device';
+import { settings, type Resolution } from '../settings';
 import { Glow, Post } from './post';
 
 // Haze by true distance rather than depth, so scenery does not clear up toward the sides of the view.
@@ -22,16 +22,26 @@ function cheapTone() {
   #endif`;
 }
 
-const UHD = 3840 * 2160;
+const UHD = pixelsOf(2160);
+const MOST = pixelsOf(4320);
+/** Sizes that say exactly how many pixels to draw, so nothing may quietly lower them. */
+const lines = (r: Resolution) => (typeof r === 'number' ? r : 0);
 
 type Tier = 'low' | 'medium' | 'high';
 
-/** True when WebGL runs on the processor, which needs the lowest resolution. */
+/** Finds out what draws here. True when WebGL runs on the processor, which needs the lowest resolution. */
 function isSoftware(): boolean {
   const g = document.createElement('canvas').getContext('webgl2');
   if (!g) return false;
   const ext = g.getExtension('WEBGL_debug_renderer_info');
   const name = String(g.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : g.RENDERER));
+  const ports = g.getParameter(g.MAX_VIEWPORT_DIMS) as Int32Array;
+  gpu.limit = Math.min(
+    g.getParameter(g.MAX_TEXTURE_SIZE) as number,
+    g.getParameter(g.MAX_RENDERBUFFER_SIZE) as number,
+    ports[0],
+    ports[1],
+  );
   g.getExtension('WEBGL_lose_context')?.loseContext();
   return /swiftshader|basic render|llvmpipe|software/i.test(name);
 }
@@ -59,7 +69,11 @@ export class Renderer {
   private pinned = 0;
   private patience = 4000;
 
+  /** The graphics card gave up, most often because it ran out of memory. */
+  onLost: () => void = () => {};
+
   constructor(canvas: HTMLCanvasElement) {
+    canvas.addEventListener('webglcontextlost', () => this.onLost());
     if (this.software) cheapTone();
     this.gl = new THREE.WebGLRenderer({
       canvas,
@@ -68,8 +82,9 @@ export class Renderer {
         canvas.getContext('webgl2', {
           alpha: false,
           // The high tier smooths edges in its own buffer, so a second set here would be waste. Without a
-          // graphics card, more pixels do more good than smoothed ones for the same time.
-          antialias: settings.quality !== 'high' && !this.software,
+          // graphics card, more pixels do more good than smoothed ones for the same time. At 4K and above the
+          // pixels are too small to need it and it would take gigabytes.
+          antialias: settings.quality !== 'high' && !this.software && lines(settings.resolution) < 2160,
           stencil: false,
           powerPreference: 'high-performance',
         }) ?? undefined,
@@ -111,9 +126,18 @@ export class Renderer {
   }
   resize() {
     const cap = this.tier === 'low' ? (isMobile ? 1.5 : 1) : this.tier === 'medium' ? 1.5 : 2;
-    const ratio = settings.fullRes ? devicePixelRatio : Math.min(devicePixelRatio, cap) * this.scale;
-    // 4K is the ceiling: an 8K or heavily scaled screen gains nothing visible beyond it.
-    this.gl.setPixelRatio(Math.min(ratio, Math.sqrt(UHD / (innerWidth * innerHeight))));
+    const { resolution } = settings;
+    const area = innerWidth * innerHeight;
+    const want = lines(resolution);
+    const ratio = want
+      ? // More pixels than the screen has still help: the browser shrinks the picture, which smooths it.
+        Math.sqrt(pixelsOf(canDraw(want) ? want : 1080) / area)
+      : resolution === 'screen'
+        ? devicePixelRatio
+        : Math.min(devicePixelRatio, cap) * this.scale;
+    // By itself the game stops at 4K. Beyond it lies only what the player asks for.
+    const most = Math.sqrt((resolution === 'auto' || !canDraw(4320) ? UHD : MOST) / area);
+    this.gl.setPixelRatio(Math.min(ratio, most, gpu.limit / Math.max(innerWidth, innerHeight)));
     this.gl.setSize(innerWidth, innerHeight, false);
   }
 
@@ -151,13 +175,11 @@ export class Renderer {
     // Capped, so one loading hitch barely counts but a run of very slow frames still does.
     this.avg += (Math.min(ms, 100) - this.avg) * 0.08;
     if (++this.settle < 24) return;
-    if (settings.fullRes) {
-      if (this.avg > 30) this.demote();
+    if (settings.resolution !== 'auto') {
+      if (this.avg > this.limit) this.demote();
       return;
     }
-    // Sixty frames a second. Without a graphics card some of each frame is spent outside drawing, where
-    // resolution cannot help.
-    const goal = this.software ? 26 : 18.5;
+    const { goal } = this;
     const slow = this.avg > goal;
     const { before } = this;
     this.before = null;
@@ -176,7 +198,7 @@ export class Renderer {
       this.patience = Math.min(60000, this.patience * 1.6);
       // Cost follows the number of pixels, so jump close to the right size at once.
       this.scale = Math.max(this.floor, this.scale * Math.max(0.7, Math.sqrt((goal - 4) / this.avg)));
-    } else if (slow && this.avg > 30 && this.demote()) {
+    } else if (slow && this.avg > this.limit && this.demote()) {
       return;
     } else if (this.scale < 1 && this.calm > this.patience) {
       // Screens cap the frame rate, so the only way to find spare power is to try.
@@ -186,13 +208,28 @@ export class Renderer {
     this.settle = 0;
     this.resize();
   }
+  /**
+   * Time a frame may take, ms. Sixty a second unless the player asks for more or less, and never more than the
+   * screen shows. Without a graphics card some of each frame is spent outside drawing, where resolution cannot
+   * help.
+   */
+  private get goal() {
+    const want = settings.fps || 60;
+    const each = 1110 / (gpu.hz ? Math.min(want, gpu.hz) : want);
+    return this.software ? Math.max(26, each) : each;
+  }
+  /** Slower than this calls for a simpler scene. */
+  private get limit() {
+    return Math.max(30, this.goal * 1.6);
+  }
   private demote() {
     if (settings.quality !== 'auto' || this.tier === 'low') return false;
     return (this.demoted = true);
   }
   /** Text for the frame rate display. `avg` is capped and smoothed, so the caller counts real frames. */
   report(fps: number) {
-    const { x, y } = this.gl.getDrawingBufferSize(this.size);
+    // What the browser really gave, which can be less than was asked for.
+    const { drawingBufferWidth: x, drawingBufferHeight: y } = this.gl.getContext();
     return `${Math.round(fps)} fps  ${x} x ${y}`;
   }
   get frameMs() {

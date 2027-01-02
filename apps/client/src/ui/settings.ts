@@ -1,4 +1,4 @@
-import { device } from '../device';
+import { canDraw, device, gpu, LINES } from '../device';
 import { STEERING, type TouchSettings } from '../input/layout';
 import { portal } from '../portal';
 import {
@@ -12,11 +12,13 @@ import {
   resetTouch,
   saveSettings,
   saveTouch,
+  RATES,
   settings,
   touch,
   useKeys,
   type Action,
   type Quality,
+  type Resolution,
   type Settings,
 } from '../settings';
 import { el } from './dom';
@@ -27,6 +29,16 @@ type Flags<T> = { [K in keyof T]: T[K] extends boolean ? K : never }[keyof T] & 
 
 const fullScreen = () =>
   document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+
+const SIZES: Record<(typeof LINES)[number], string> = {
+  720: 'HD, 1280 x 720',
+  1080: 'Full HD, 1920 x 1080',
+  1440: 'QHD, 2560 x 1440',
+  2160: '4K, 3840 x 2160',
+  4320: '8K, 7680 x 4320',
+};
+const screenSize = () =>
+  `${Math.round(screen.width * devicePixelRatio)} x ${Math.round(screen.height * devicePixelRatio)}`;
 
 const TABS = {
   picture: 'Picture',
@@ -133,31 +145,84 @@ export function settingsScreen(menu: Menu, hooks: MenuHooks, back: () => void) {
     });
   };
 
+  /** A list to pick from, with a line on what the present choice means. */
+  const choice = (
+    label: string,
+    hint: string,
+    options: [value: string, name: string, off?: boolean][],
+    value: string,
+    set: (v: string) => void,
+  ) =>
+    el(
+      'label',
+      { class: 'line' },
+      el('span', {}, label, el('small', {}, hint)),
+      el(
+        'select',
+        {
+          'data-key': label,
+          onchange: (e: Event) => {
+            set((e.target as HTMLSelectElement).value);
+            s.apply();
+            draw();
+            menu.focus(`[data-key="${label}"]`);
+          },
+        },
+        ...options.map(([v, name, off]) =>
+          el('option', { value: v, selected: v === value, disabled: !!off }, name),
+        ),
+      ),
+    );
   const cols = (a: (Node | false)[], b: (Node | false)[]) =>
     el('div', { class: 'cols' }, el('section', {}, ...a), el('section', {}, ...b));
   const pages: Record<Tab, () => Node[]> = {
     picture: () => [
       cols(
         [
-          el(
-            'label',
-            { class: 'line' },
+          choice(
             'Quality',
-            el(
-              'select',
-              {
-                onchange: (e: Event) => {
-                  settings.quality = (e.target as HTMLSelectElement).value as Quality;
-                  s.apply();
-                },
-              },
-              ...(['auto', 'low', 'medium', 'high'] as Quality[]).map((q) =>
-                el('option', { value: q, selected: settings.quality === q }, q[0].toUpperCase() + q.slice(1)),
-              ),
-            ),
+            {
+              auto: 'Picks what this device can keep up with',
+              low: 'Simple light, for phones and old computers',
+              medium: 'Real shadows and reflections',
+              high: 'Everything, with light that bounces. Needs a strong graphics card',
+            }[settings.quality],
+            (['auto', 'low', 'medium', 'high'] as Quality[]).map((q) => [
+              q,
+              q === 'auto' ? 'Automatic' : q[0].toUpperCase() + q.slice(1),
+            ]),
+            settings.quality,
+            (v) => (settings.quality = v as Quality),
+          ),
+          choice(
+            'Resolution',
+            settings.resolution === 'auto'
+              ? 'As sharp as the frame rate allows, up to 4K'
+              : settings.resolution === 'screen'
+                ? 'Every pixel of this screen'
+                : settings.resolution >= 2160
+                  ? 'Only the fastest graphics cards keep this smooth'
+                  : 'Always this size, whatever the frame rate',
+            [
+              ['auto', 'Automatic'],
+              ['screen', `This screen, ${screenSize()}`],
+              ...LINES.map((l): [string, string, boolean] => [
+                String(l),
+                `${SIZES[l]}${canDraw(l) ? '' : ' (not on this device)'}`,
+                !canDraw(l),
+              ]),
+            ],
+            String(settings.resolution),
+            (v) => (settings.resolution = (v === 'auto' || v === 'screen' ? v : +v) as Resolution),
+          ),
+          choice(
+            'Frame rate',
+            gpu.hz ? `This screen shows up to ${gpu.hz} a second` : 'No screen shows more than its own rate',
+            RATES.map((r) => [String(r), r ? `Up to ${r} FPS` : 'Match the screen']),
+            String(settings.fps),
+            (v) => (settings.fps = +v),
           ),
           s.check('Bloom', 'bloom', 'Glow around bright lights'),
-          s.check('Full resolution', 'fullRes', 'Every pixel, up to 4K. Needs a strong graphics card'),
           document.fullscreenEnabled &&
             !portal.ownFullScreen &&
             el(
