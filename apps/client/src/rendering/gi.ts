@@ -35,18 +35,20 @@ export const GI = /* glsl */ `
   }`;
 
 const QUAD = 'void main(){ gl_Position=vec4(position.xy,0.,1.); }';
-/** Each pixel of the working picture is one cell: columns run along x, rows along z and then up. */
+/**
+ * Each pixel of the working picture is one cell: columns run along x, rows along z and then up. Red, green and
+ * blue light stand side by side in one picture. Writing them to three at once is quicker, but some Android
+ * drivers get the middle one wrong.
+ */
 const CELL = `
   precision highp float;
-  layout(location=0) out vec4 red; layout(location=1) out vec4 green; layout(location=2) out vec4 blue;
+  layout(location=0) out vec4 cell;
   uniform vec3 low, size, cells;
+  float channel(vec3 light){ return light[int(gl_FragCoord.x/cells.x)]; }
   vec3 place(){
     vec2 c=floor(gl_FragCoord.xy);
+    c.x=mod(c.x,cells.x);
     return low+(vec3(c.x,floor(c.y/cells.z),mod(c.y,cells.z))+.5)/cells*size;
-  }
-  void put(vec3 light, vec3 dir){
-    vec4 k=vec4(dir*2.,1.);
-    red=k*light.r; green=k*light.g; blue=k*light.b;
   }`;
 /** Light from one direction of the sky, where nothing stands in the way. */
 const SKY = `${CELL}
@@ -56,7 +58,7 @@ const SKY = `${CELL}
     vec3 c=(view*vec4(place()+dir*1.5,1.)).xyz;
     vec2 e=abs(c.xy-.5);
     float open=max(e.x,e.y)>.5||c.z>=1.?1.:texture(blockers,c);
-    put(mix(blocked,sky,open)*share,dir);
+    cell=vec4(dir*2.,1.)*channel(mix(blocked,sky,open)*share);
   }`;
 /** Sunlight coming off the surfaces around a cell, found in a picture of the course taken from the sun. */
 const BOUNCE = `${CELL}
@@ -66,20 +68,19 @@ const BOUNCE = `${CELL}
   void main(){
     vec3 p=place();
     vec2 c=(view*vec4(p,1.)).xy;
-    red=green=blue=vec4(0.);
+    cell=vec4(0.);
     for(int i=0;i<N;i++){
       float r=(float(i)+.5)/float(N), a=float(i)*2.3999632;
       vec2 at=c+vec2(cos(a),sin(a))*r*REACH/extent;
       if(at.x<0.||at.y<0.||at.x>1.||at.y>1.) continue;
-      vec3 albedo=textureLod(paint,at,0.).rgb;
+            float albedo=channel(textureLod(paint,at,0.).rgb*key);
       vec3 v=textureLod(spot,at,0.).xyz+centre-p;
       float d2=dot(v,v);
       vec3 w=v/sqrt(max(d2,.01));
       // Samples crowd toward the middle, so each stands for an area that grows with its distance.
       float area=6.2831853*r*REACH*REACH/float(N);
-      vec3 l=albedo*key*area*max(0.,-dot(textureLod(facing,at,0.).xyz,w))/(12.566371*(d2+25.));
-      vec4 k=vec4(w*2.,1.);
-      red+=k*l.r; green+=k*l.g; blue+=k*l.b;
+      float l=albedo*area*max(0.,-dot(textureLod(facing,at,0.).xyz,w))/(12.566371*(d2+25.));
+      cell+=vec4(w*2.,1.)*l;
     }
   }`;
 const SPOT_VERTEX = `
@@ -96,15 +97,12 @@ const SPOT_VERTEX = `
   }`;
 const SPOT = `
   precision highp float;
-  layout(location=0) out vec4 spot; layout(location=1) out vec4 facing; layout(location=2) out vec4 paint;
-  in vec3 at, face; uniform vec3 colour, sun;
+  layout(location=0) out vec4 pixel;
+  in vec3 at, face; uniform vec3 colour, sun; uniform int what;
   void main(){
     vec3 n=normalize(face);
-    spot=vec4(at,1.); facing=vec4(dot(n,sun)<0.?-n:n,1.); paint=vec4(colour,1.);
+    pixel=vec4(what==0?at:what==1?(dot(n,sun)<0.?-n:n):colour,1.);
   }`;
-
-const PLAIN = `uniform highp sampler2D src; layout(location=0) out highp vec4 colour;
-  void main(){ colour=texelFetch(src,ivec2(gl_FragCoord.xy),0); }`;
 
 const DIRECTIONS = 32;
 
@@ -136,13 +134,12 @@ export function bakeGi(
 
   const half = (w: number, h: number) =>
     new THREE.WebGLRenderTarget(w, h, {
-      count: 3,
       type: THREE.HalfFloatType,
       minFilter: THREE.NearestFilter,
       magFilter: THREE.NearestFilter,
     });
   const rows = cells.z * cells.y;
-  const sum = half(cells.x, rows);
+  const sum = half(cells.x * 3, rows);
   const grid = { low: { value: reach.min }, size: { value: size }, cells: { value: cells } };
   const adding = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) =>
     new THREE.ShaderMaterial({
@@ -200,7 +197,7 @@ export function bakeGi(
     gl.render(page, eye);
   }
 
-  const seen = half(512, 512);
+  const what = { value: 0 };
   const { cam, matrix, extent } = castView(sun, reach);
   const spots = casters.map(
     ({ colour }) =>
@@ -209,19 +206,23 @@ export function bakeGi(
         vertexShader: SPOT_VERTEX,
         fragmentShader: SPOT,
         side: THREE.DoubleSide,
-        uniforms: { centre: { value: centre }, colour: { value: colour }, sun: { value: sun } },
+        uniforms: { centre: { value: centre }, colour: { value: colour }, sun: { value: sun }, what },
       }),
   );
-  gl.setRenderTarget(seen);
-  gl.clear();
-  gl.render(
-    stageOf(meshes, (i) => spots[i]),
-    cam,
-  );
+  const stage = stageOf(meshes, (i) => spots[i]);
+  // Where the sun falls, which way those places face, and their colour.
+  const seen = [0, 1, 2].map((i) => {
+    const target = half(512, 512);
+    what.value = i;
+    gl.setRenderTarget(target);
+    gl.clear();
+    gl.render(stage, cam);
+    return target;
+  });
   const fromSun = adding(BOUNCE, {
-    spot: { value: seen.textures[0] },
-    facing: { value: seen.textures[1] },
-    paint: { value: seen.textures[2] },
+    spot: { value: seen[0].texture },
+    facing: { value: seen[1].texture },
+    paint: { value: seen[2].texture },
     view: { value: matrix },
     extent: { value: extent },
     centre: { value: centre },
@@ -234,28 +235,8 @@ export function bakeGi(
   // Rows were laid out so that the picture is already in the order of a 3D texture.
   const one = cells.x * rows * 4;
   const data = new Uint16Array(one * 3);
-  // Read by way of a target with a single picture: some Android drivers mix up the three otherwise.
-  const single = new THREE.WebGLRenderTarget(cells.x, rows, {
-    type: THREE.HalfFloatType,
-    minFilter: THREE.NearestFilter,
-    magFilter: THREE.NearestFilter,
-    depthBuffer: false,
-  });
-  const plain = new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3,
-    vertexShader: QUAD,
-    fragmentShader: PLAIN,
-    uniforms: { src: { value: null } },
-    depthTest: false,
-    depthWrite: false,
-  });
-  quad.material = plain;
-  for (let i = 0; i < 3; i++) {
-    plain.uniforms.src.value = sum.textures[i];
-    gl.setRenderTarget(single);
-    gl.render(page, eye);
-    gl.readRenderTargetPixels(single, 0, 0, cells.x, rows, data.subarray(i * one, (i + 1) * one));
-  }
+  for (let i = 0; i < 3; i++)
+    gl.readRenderTargetPixels(sum, i * cells.x, 0, cells.x, rows, data.subarray(i * one, (i + 1) * one));
   const map = new THREE.Data3DTexture(data, cells.x, cells.z, cells.y * 3);
   map.type = THREE.HalfFloatType;
   map.minFilter = map.magFilter = THREE.LinearFilter;
@@ -263,8 +244,7 @@ export function bakeGi(
 
   gl.setRenderTarget(before);
   gl.autoClear = autoClear;
-  for (const t of [single, plain, sum, shot, depth, seen, flat, fromSky, fromSun, ...spots, quad.geometry])
-    t.dispose();
+  for (const t of [sum, shot, depth, ...seen, flat, fromSky, fromSun, ...spots, quad.geometry]) t.dispose();
 
   return {
     use() {
