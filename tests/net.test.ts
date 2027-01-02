@@ -12,6 +12,7 @@ import {
 } from '@gz/game-core';
 import { TRACK_IDS } from '@gz/tracks';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { welcome } from '../server/origins';
 import { attachRaces } from '../server/socket';
 
 const join = (room = '', name = 'A') => ({ t: 'join', room, name, vehicle: 'comet', style: defaultStyle() });
@@ -154,23 +155,24 @@ describe('the pool', () => {
     };
     return { lobby, enter, pass };
   };
-  it('puts strangers in the same race, and fills up with computer drivers', () => {
+  it('looks for three seconds, then starts with whoever came and computer drivers', () => {
     const { enter, pass } = setup();
     const a = enter('A');
-    pass(5000);
+    pass(1000);
     expect(a.of('go')).toHaveLength(0);
     const b = enter('B');
     expect(b.room().code).toBe(a.room().code);
-    pass(6000);
+    pass(3000);
     const grid = b.of('go')[0].grid;
     expect(grid.filter((g) => g.owner > 0).map((g) => g.name)).toEqual(['A', 'B']);
     expect(grid).toHaveLength(6);
   });
-  it('starts alone with computer drivers, and lets a newcomer drop in for one', () => {
+  it('races computer drivers only if nobody is there, and lets a newcomer take the place of one', () => {
     const { lobby, enter, pass } = setup();
     const a = enter('A');
-    pass(25_000);
+    pass(4000);
     expect(a.of('go')[0].grid.filter((g) => g.owner === 0)).toHaveLength(5);
+    pass(60_000);
     const b = enter('B');
     const { seat } = b.of('go')[0];
     // Until the newcomer is ready, the computer keeps driving.
@@ -182,21 +184,50 @@ describe('the pool', () => {
     a.hear({ t: 'state', c: [[seat!, state]] });
     lobby.tick();
     expect(b.of('state')).toHaveLength(1);
-    // Too late for anyone else: they wait for the next race.
-    pass(60_000);
-    expect(enter('C').of('go')).toHaveLength(0);
+    // Too late for anyone else: they get a race of their own instead of a long wait.
+    pass(120_000);
+    const c = enter('C');
+    expect(c.room().code).not.toBe(a.room().code);
+    pass(4000);
+    expect(c.of('go')).toHaveLength(1);
   });
-  it('goes on without those who never finish', () => {
+  it('fills races with people before opening new ones', () => {
     const { enter, pass } = setup();
+    const six = Array.from({ length: 6 }, (_, i) => enter(`P${i}`));
+    expect(new Set(six.map((p) => p.room().code)).size).toBe(1);
+    const late = enter('P6');
+    expect(late.room().code).not.toBe(six[0].room().code);
+    pass(4000);
+    expect(six[0].of('go')[0].grid.every((g) => g.owner > 0)).toBe(true);
+  });
+  it('runs one race per match, and a new search finds people again', () => {
+    const { lobby, enter, pass } = setup();
     const a = enter('A');
     const b = enter('B');
+    pass(4000);
+    const first = a.room().code;
+    a.hear({ t: 'done', i: 4, time: 80 });
+    b.hear({ t: 'done', i: 5, time: 81 });
+    pass(60_000);
+    expect(a.of('go')).toHaveLength(1);
+    a.hear({ ...join('', 'A'), pool: true });
+    b.hear({ ...join('', 'B'), pool: true });
+    expect(a.room().code).not.toBe(first);
+    expect(b.room().code).toBe(a.room().code);
+    expect(lobby.size).toBe(1);
+    pass(4000);
+    expect(b.of('go')).toHaveLength(2);
+  });
+  it('ends a race without those who never finish', () => {
+    const { enter, pass } = setup();
+    const a = enter('A');
+    enter('B');
     pass(20_000);
     a.hear({ t: 'start' });
     a.hear({ t: 'done', i: 4, time: 80 });
-    pass(30_000);
-    expect(b.of('go')).toHaveLength(1);
-    pass(30_000);
-    expect(b.of('go')).toHaveLength(2);
+    expect(a.room().running).toBe(true);
+    pass(45_000);
+    expect(a.room().running).toBe(false);
   });
   it('passes on ready-made remarks only, and not too many', () => {
     const { enter, pass } = setup();
@@ -209,6 +240,21 @@ describe('the pool', () => {
     pass(2000);
     a.hear({ t: 'say', i: 4, n: 1 });
     expect(b.of('say')).toHaveLength(2);
+  });
+});
+
+describe('who may connect', () => {
+  it('lets in pages that carry the game, and no others', () => {
+    for (const o of [
+      undefined,
+      'http://192.168.1.5:5200',
+      'https://vincenzo-afk.github.io',
+      'https://html-classic.itch.zone',
+      'https://gamejolt.net',
+    ])
+      expect(welcome(o, '192.168.1.5:5200')).toBe(true);
+    for (const o of ['https://example.com', 'https://notitch.zone', 'https://itch.zone.example.com', 'null'])
+      expect(welcome(o, 'races.example')).toBe(false);
   });
 });
 

@@ -16,6 +16,7 @@ Race five computer drivers who draft, block and tease you, or race alone against
 
 **What is in the game**
 
+- Play online: find other players in three seconds and race up to five of them, or start a private race with a code
 - Fourteen tracks in fourteen places: among the planets, in orbit, across a volcano, on a roller coaster, over the sea, through a canyon, under the northern lights, in a crystal cavern and more
 - Thirty stages with ninety stars to win
 - Endless random maps, each with its own place, weather and a number you can share
@@ -32,7 +33,7 @@ Race five computer drivers who draft, block and tease you, or race alone against
 
 - **Upload:** `gravity-zero-web.zip` as an HTML5 game
 - **Category:** Racing and driving
-- **Tags:** racing, 3D, futuristic, 1 player, WebGL, HTML5, mobile, time trial
+- **Tags:** racing, 3D, futuristic, 1 player, multiplayer, WebGL, HTML5, mobile, time trial
 - **Ads:** none. Y8 only pays for games that use its SDK
 - **Thumbnail:** `cover-square.jpg`, not animated
 

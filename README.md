@@ -7,6 +7,7 @@
 [![Play in your browser](https://img.shields.io/badge/Play-in_your_browser-45cfee?style=for-the-badge)](https://vincenzo-afk.github.io/GRAVITY-ZERO/)
 [![Get the Android app](https://img.shields.io/badge/Get-the_Android_app-ffb340?style=for-the-badge)](https://github.com/vincenzo-afk/GRAVITY-ZERO/releases/latest)
 [![Play on itch.io](https://img.shields.io/badge/Play_on-itch.io-fa5c5c?style=for-the-badge&logo=itchdotio&logoColor=white)](https://vincenzo-afk.itch.io/gravity-zero)
+[![Play on Game Jolt](https://img.shields.io/badge/Play_on-Game_Jolt-2f7f6f?style=for-the-badge&logo=gamejolt&logoColor=ccff00)](https://gamejolt.com/games/gravity-zero/1144513)
 
 [![CI](https://github.com/vincenzo-afk/GRAVITY-ZERO/actions/workflows/ci.yml/badge.svg)](https://github.com/vincenzo-afk/GRAVITY-ZERO/actions/workflows/ci.yml)
 [![Web version](https://github.com/vincenzo-afk/GRAVITY-ZERO/actions/workflows/pages.yml/badge.svg)](https://github.com/vincenzo-afk/GRAVITY-ZERO/actions/workflows/pages.yml)
@@ -31,7 +32,7 @@ Enjoying it? A star on GitHub helps other players find the game.
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Browser**              | [Open the game](https://vincenzo-afk.github.io/GRAVITY-ZERO/). Your browser can install it as an app, and it then starts without a connection                                           |
 | **Android 8.1 or later** | Download `gravity-zero.apk` from the [latest release](https://github.com/vincenzo-afk/GRAVITY-ZERO/releases/latest) and open it. Android asks you to allow apps from your browser first |
-| **Your own computer**    | [Run it from the source](#run-it). This is the version with multiplayer                                                                                                                 |
+| **Your own computer**    | [Run it from the source](#run-it). Races stay on your own network                                                                                                                       |
 
 Game sites are next: [docs/PUBLISHED.md](docs/PUBLISHED.md) lists where the game is out.
 
@@ -48,7 +49,8 @@ Game sites are next: [docs/PUBLISHED.md](docs/PUBLISHED.md) lists where the game
 - **Stages:** six chapters with three stars to win on every stage. Stars open the next chapter.
 - **Random maps:** endless generated courses in any of those places. Each has a number, so you can share it.
 - **Challenges:** send a friend a link with your best lap in it. They open it in a browser and try to beat you. It needs no server.
-- **Multiplayer:** a shared pool and private races for up to six, with ready-made taunts on keys 1 to 6.
+- **Multiplayer:** **Play online** looks for other players for three seconds, then starts. People come first, and computer
+  drivers only fill the empty places. Private races for up to six, and ready-made taunts on keys 1 to 6.
 - **Career:** medals for lap times, records, totals and twelve awards, kept in the browser.
 - **Craft:** Kestrel, Anvil, Wisp, Mantis, Comet and Bulwark, which differ in speed, grip and gravity transition.
 - **Garage:** any two colours, twelve patterns, number, exhaust, ribbon of light, wing and a grip or speed setup.
@@ -131,13 +133,17 @@ pnpm dev          # then open the address it prints
 
 ## Play with others
 
-Run `pnpm play` and give the "On your network" address to people on the same Wi-Fi, on computers or phones. Everyone
-picks Multiplayer, then **Play now**. Whoever is there races together, and computer drivers fill the empty places.
-Arrive early in a race and you take over one of their craft. For friends only, start a private race and share its code.
+Pick **Play online** on any site or in the Android app. The game looks for players for three seconds and then starts.
+Whoever is there races together, and computer drivers fill only the empty places. Arrive in the first two minutes of a race
+and you take over one of their craft. For friends only, pick **Private race** and share its code.
 
-Windows may ask to let Node.js through the firewall the first time; others can only connect if you allow it. To play
-over the internet, run the same server (`pnpm build`, then `pnpm tsx server/main.ts`) on a host that supports
-WebSockets. One running server is one pool.
+Without the internet, run `pnpm play` and give the "On your network" address to people on the same Wi-Fi. That computer is
+then a pool of its own. Windows may ask to let Node.js through the firewall the first time; others can only connect if you
+allow it.
+
+The websites share one race server, `server/cloud`, on Cloudflare. To run your own, `pnpm deploy:races` puts it online and
+prints its address. Build with that in `VITE_RACE_SERVER`, such as `wss://gravity-zero-races.example.workers.dev/race`.
+Your site must be listed in `server/origins.ts`.
 
 Hold a phone sideways. Add `?touch` to
 try the touch controls on a computer.
@@ -158,6 +164,7 @@ and multiplayer (phase 4) are done. Not started: online leaderboards, a server t
 | `packages/tracks`    | Track builder, the courses, geometry queries                   |
 | `packages/physics`   | Rapier world, vehicle and gravity controller, AI. No rendering |
 | `server`             | Serves the built game and its multiplayer races                |
+| `server/cloud`       | The same races, hosted on Cloudflare                           |
 | `android`            | The Android app around the game                                |
 | `store-assets`       | Texts, covers and screenshots for game sites                   |
 | `apps/client`        | Three.js view, camera, HUD, menus, audio                       |

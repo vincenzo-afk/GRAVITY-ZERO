@@ -2,16 +2,16 @@
 
 Updated 2 January 2027.
 
-| Platform     | Status                                                        | Link                                                           |
-| ------------ | ------------------------------------------------------------- | -------------------------------------------------------------- |
-| GitHub Pages | Live                                                          | <https://vincenzo-afk.github.io/GRAVITY-ZERO/>                 |
-| Android app  | Attached to the release                                       | <https://github.com/vincenzo-afk/GRAVITY-ZERO/releases/latest> |
-| itch.io      | Live, version 1.3.0                                           | <https://vincenzo-afk.itch.io/gravity-zero>                    |
-| Game Jolt    | Not uploaded yet, waiting for sign-in                         |                                                                |
-| Newgrounds   | Skipped: its rules ask people not to share AI-generated games |                                                                |
-| Y8           | Not submitted yet, waiting for sign-in                        |                                                                |
-| CrazyGames   | Not submitted yet, waiting for sign-in                        |                                                                |
-| gd.games     | Skipped: it only hosts games made in GDevelop                 |                                                                |
+| Platform     | Status                                                          | Link                                                           |
+| ------------ | --------------------------------------------------------------- | -------------------------------------------------------------- |
+| GitHub Pages | Live                                                            | <https://vincenzo-afk.github.io/GRAVITY-ZERO/>                 |
+| Android app  | Attached to the release                                         | <https://github.com/vincenzo-afk/GRAVITY-ZERO/releases/latest> |
+| itch.io      | Live, version 1.4.0                                             | <https://vincenzo-afk.itch.io/gravity-zero>                    |
+| Game Jolt    | Live, version 1.4.0                                             | <https://gamejolt.com/games/gravity-zero/1144513>              |
+| Newgrounds   | Skipped: its rules ask people not to share AI-generated games   |                                                                |
+| Y8           | Not submitted yet: its terms need an answer first               |                                                                |
+| CrazyGames   | Not submitted yet: new games are accepted again from 10 January |                                                                |
+| gd.games     | Skipped: it only hosts games made in GDevelop                   |                                                                |
 
 ## How each site gets new versions
 

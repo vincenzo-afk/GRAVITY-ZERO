@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0, 2 January 2027
+
+### New
+
+- Play online: one button looks for other players for three seconds, then starts. People race each other first, and
+  computer drivers only fill the empty places
+- Arrive in the first two minutes of someone's race and you take over a computer driver
+- Multiplayer on every site and in the Android app. A race server on Cloudflare lets players on different sites meet
+
+### Fixed
+
+- The first menu fits in short windows
+
 ## 1.3.0, 2 January 2027
 
 ### New

@@ -1503,6 +1503,24 @@ tr.me {
     padding-block: 4px 5px;
   }
 }
+/* Small windows, such as the frame on a game site */
+@media (max-height: 680px) {
+  .front h1 {
+    font-size: 40px;
+    line-height: 1;
+  }
+  .front h1 br {
+    display: none;
+  }
+  .front h1 i:first-of-type {
+    margin-left: 0.22em;
+  }
+}
+@media (max-height: 590px) {
+  .modes small {
+    display: none;
+  }
+}
 /* Phones on their side */
 @media (max-height: 520px) {
   #menu.front {
@@ -1543,16 +1561,6 @@ tr.me {
     padding-block: 14px 12px;
     gap: 10px;
   }
-  .front h1 {
-    font-size: 40px;
-    line-height: 1;
-  }
-  .front h1 br {
-    display: none;
-  }
-  .front h1 i:first-of-type {
-    margin-left: 0.22em;
-  }
   .modes {
     grid-template-columns: 1fr 1fr;
     gap: 4px 10px;
@@ -1562,9 +1570,6 @@ tr.me {
   }
   .modes button {
     padding: 4px 8px 4px 14px;
-  }
-  .modes small {
-    display: none;
   }
   #menu.setup {
     gap: 6px;
@@ -1653,4 +1658,14 @@ tr.me {
   .about h2 {
     font-size: 40px;
   }
+}
+
+/* The matchmaking countdown. */
+.search {
+  margin: 0.1em 0;
+  color: var(--accent, #45cfee);
+  font-size: 4.5rem;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
 }

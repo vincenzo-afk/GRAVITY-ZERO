@@ -14,9 +14,9 @@
 
 ## Multiplayer on game portals
 
-Multiplayer needs the Node.js server in `server/`. Portals only host files, so the button could not work there. The
-portal build leaves out Multiplayer and the one award that depends on it, and store texts do not mention it. The
-full game with multiplayer still runs from this repository with `pnpm play`.
+Portals only host files, so players there need a race server elsewhere: `server/cloud`, on Cloudflare. Builds for portals
+use its address, which is set in `apps/client/src/net.ts`, and every site then shares one pool of players. Build with an
+empty `VITE_RACE_SERVER` to leave multiplayer out, along with the award that depends on it.
 
 ## Builds
 

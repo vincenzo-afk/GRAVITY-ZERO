@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import type { IncomingMessage, Server } from 'node:http';
+import type { Server } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import type { Duplex } from 'node:stream';
 import { Lobby, type ToClient } from '@gz/game-core';
+import { welcome } from './origins';
 
 /** Just enough of the WebSocket protocol (RFC 6455) for short text messages, so no package is needed. */
 const MAX = 4096;
@@ -31,16 +32,6 @@ function accept(socket: Duplex, key: string) {
   );
 }
 
-/** Only pages served from this same address may connect, so other sites cannot use a visitor's browser. */
-function sameOrigin(req: IncomingMessage) {
-  const { origin, host } = req.headers;
-  try {
-    return !origin || new URL(origin).host === host;
-  } catch {
-    return false;
-  }
-}
-
 /** Addresses on the local network, for reading out to a friend. Empty when only this computer can connect. */
 export function addresses(server: Server): string[] {
   const a = server.address();
@@ -60,7 +51,8 @@ export function attachRaces(server: Server) {
   server.on('upgrade', (req, socket: Duplex) => {
     if (req.url?.split('?')[0] !== '/race') return;
     const key = req.headers['sec-websocket-key'];
-    if (!key || !sameOrigin(req) || open.size >= MAX_SOCKETS) return void socket.destroy();
+    if (!key || !welcome(req.headers.origin, req.headers.host) || open.size >= MAX_SOCKETS)
+      return void socket.destroy();
     open.add(socket);
     accept(socket, key);
     if ('setNoDelay' in socket) (socket as unknown as { setNoDelay(on: boolean): void }).setNoDelay(true);

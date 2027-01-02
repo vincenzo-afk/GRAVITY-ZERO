@@ -1,9 +1,9 @@
 import { VEHICLES } from '@gz/config';
 import type { Level } from '@gz/game-core';
 import { getTrack, randomId, seedOf, TRACK_IDS, type TrackId } from '@gz/tracks';
-import type { Online } from '../net';
+import { worldwide, type Online } from '../net';
 import { saveSettings, settings } from '../settings';
-import { share } from '../share';
+import { inviteToRoom, linksOut, share } from '../share';
 import { el } from './dom';
 import type { Menu } from './menu';
 
@@ -47,10 +47,10 @@ export function joinScreen(
     el(
       'div',
       { class: 'panel' },
-      el('h2', {}, 'Multiplayer'),
+      el('h2', {}, 'Race people'),
       problem && el('p', { class: 'warn', role: 'alert' }, problem),
       el('label', { class: 'line' }, 'Your name', name),
-      el('button', { class: 'go', 'data-first': !code, onclick: () => go('', true) }, 'Play now'),
+      el('button', { class: 'go', 'data-first': !code, onclick: () => go('', true) }, 'Play online'),
       el(
         'p',
         { class: 'note' },
@@ -93,8 +93,22 @@ const roster = (net: Online) => {
   );
 };
 
-/** The shared pool between races: who is here and when it starts. It runs by itself. */
-export function poolScreen(menu: Menu, net: Online, leave: () => void, customise: () => void) {
+/** While the race server is being reached. */
+export const searchScreen = (menu: Menu, leave: () => void) =>
+  menu.show(
+    'sheet small',
+    el(
+      'div',
+      { class: 'panel' },
+      el('h2', {}, 'Looking for players'),
+      el('p', { class: 'search' }, '…'),
+      el('p', { class: 'note' }, 'Connecting.'),
+      el('div', { class: 'actions' }, el('button', { 'data-first': true, onclick: leave }, 'Cancel')),
+    ),
+  );
+
+/** Matchmaking: who has been found, and how long it goes on looking. It runs by itself. */
+export function poolScreen(menu: Menu, net: Online, leave: () => void) {
   const room = net.room!;
   const clock = el('b', {});
   const others = room.players.length - 1;
@@ -103,28 +117,23 @@ export function poolScreen(menu: Menu, net: Online, leave: () => void, customise
     el(
       'div',
       { class: 'panel' },
-      el('h2', {}, 'Play now'),
-      room.running
-        ? el('p', {}, 'A race is under way. You are in the next one.')
-        : el('p', {}, `${getTrack(room.track as TrackId).name} starts in `, clock, '.'),
+      el('h2', {}, others ? `Found ${others} ${others > 1 ? 'players' : 'player'}` : 'Looking for players'),
+      el('p', { class: 'search' }, clock),
+      el('p', {}, `Next track: ${getTrack(room.track as TrackId).name}`),
       roster(net),
       el(
         'p',
         { class: 'note' },
         others
           ? 'Computer drivers fill the empty places.'
-          : 'Nobody else is here yet, so you will race computer drivers. Anyone who arrives early can still drop in.',
+          : 'If nobody is online, you race computer drivers. Anyone who arrives in the first two minutes joins you.',
       ),
-      el(
-        'div',
-        { class: 'actions' },
-        el('button', { 'data-first': true, onclick: customise }, 'Garage'),
-        el('button', { onclick: leave }, 'Leave'),
-      ),
+      el('div', { class: 'actions' }, el('button', { 'data-first': true, onclick: leave }, 'Cancel')),
     ),
   );
   const count = () => {
-    clock.textContent = `${Math.max(0, Math.ceil((room.next - net.now) / 1000))} s`;
+    // Until the room is ready the server has not set a time yet.
+    clock.textContent = room.next ? String(Math.max(0, Math.ceil((room.next - net.now) / 1000))) : '…';
     if (clock.isConnected) setTimeout(count, 250);
   };
   count();
@@ -149,38 +158,42 @@ export function lobbyScreen(menu: Menu, net: Online, leave: () => void, customis
         ...options,
       ),
     );
-  const invite = net.links.length
-    ? net.links
-    : /^(localhost|127\.|\[::1\])/.test(location.host)
-      ? []
-      : [location.origin];
+  const invite = worldwide
+    ? []
+    : net.links.length
+      ? net.links
+      : /^(localhost|127\.|\[::1\])/.test(location.host)
+        ? []
+        : [location.origin];
   menu.show(
     'sheet small',
     el(
       'div',
       { class: 'panel' },
       el('h2', {}, 'Race ', el('span', { class: 'code' }, room.code)),
-      invite.length
-        ? el(
-            'p',
-            { class: 'note' },
-            'Friends on the same network open ',
-            ...invite.flatMap((l, i) => [i ? ' or ' : '', el('b', {}, `${l}/?room=${room.code}`)]),
-            '.',
-          )
-        : el(
-            'p',
-            { class: 'note' },
-            'Only this computer can join. Start the game with “pnpm play” to let others in.',
-          ),
-      invite.length > 0 &&
+      worldwide
+        ? el('p', { class: 'note' }, `Friends anywhere choose Private race and type ${room.code}.`)
+        : invite.length
+          ? el(
+              'p',
+              { class: 'note' },
+              'Friends on the same network open ',
+              ...invite.flatMap((l, i) => [i ? ' or ' : '', el('b', {}, `${l}/?room=${room.code}`)]),
+              '.',
+            )
+          : el(
+              'p',
+              { class: 'note' },
+              'Only this computer can join. Start the game with “pnpm play” to let others in.',
+            ),
+      (worldwide ? linksOut : invite.length > 0) &&
         el(
           'button',
           {
             onclick: (e: Event) =>
               void share(
                 'Race me in GRAVITY ZERO',
-                `${invite[0]}/?room=${room.code}`,
+                worldwide ? inviteToRoom(room.code) : `${invite[0]}/?room=${room.code}`,
                 e.currentTarget as HTMLElement,
               ),
           },

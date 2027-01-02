@@ -5,14 +5,13 @@ import { sanitizeStyle, VEHICLES, type CraftStyle } from '@gz/config';
 export const MAX_PLAYERS = 6;
 /** Seconds between the host's start and the lights, for everyone to load. */
 export const LEAD = 6;
-/** The shared pool: how long it waits for others, in ms, alone and between races. */
-export const POOL_WAIT = 10_000;
-export const POOL_BREAK = 15_000;
-/** Newcomers to the pool take over a computer driver's craft if the race is younger than this. */
-export const DROP_IN = 50_000;
+/** Matchmaking: how long it looks for other players, in ms, before computer drivers fill the empty places. */
+export const POOL_WAIT = 3_000;
+/** Until this long after the lights, a newcomer takes over a computer driver's craft and races people at once. */
+export const DROP_IN = 120_000;
 /** A pool race ends this long after its first player is home, and in any case after the limit. */
 const STRAGGLERS = 40_000;
-const LIMIT = 240_000;
+const LIMIT = 360_000;
 /** Numbers in one craft's state message. */
 export const STATE_SIZE = 22;
 const LEVELS = ['beginner', 'intermediate', 'advanced'] as const;
@@ -38,9 +37,9 @@ export interface RoomInfo {
   difficulty: Level;
   bots: boolean;
   running: boolean;
-  /** A room of the shared pool, which runs itself. */
+  /** A room made by matchmaking. It runs itself, for one race. */
   open: boolean;
-  /** Server time of the pool's next start, or 0. */
+  /** Server time when matchmaking ends and the race starts, or 0. */
   next: number;
 }
 /** Where craft are: each one's place on the grid and its numbers. */
@@ -239,7 +238,7 @@ export class Lobby {
       r.moves.clear();
     }
   }
-  /** The pool has no host, so the clock starts its races. */
+  /** A matched room has no host, so the clock starts its race. */
   private run(r: Room) {
     const now = this.now();
     if (r.running) {
@@ -247,28 +246,41 @@ export class Lobby {
       r.grid.forEach((_, i) => r.done.add(i));
       return r.show();
     }
+    // One race each. Whoever wants another goes through matchmaking again, and may meet someone new.
+    if (r.at) return;
     if (!r.next) {
-      r.next = now + (r.at ? POOL_BREAK : POOL_WAIT);
+      r.next = now + POOL_WAIT;
       // Somewhere new every time, and a map from the endless ones now and then.
       const pick = Math.floor(this.random() * (POOL_TRACKS.length + 2));
       r.track = POOL_TRACKS[pick] ?? `random-${Math.floor(this.random() * 100000)}`;
       r.show();
     } else if (now >= r.next) r.start(now);
   }
-  /** The busiest pool room with space, so that people find each other. A new one only if all are full. */
+  /** A computer driver's craft that a newcomer could still take over in a race under way, or -1. */
+  private spare(r: Room) {
+    if (!r.open || !r.running || this.now() > r.at + DROP_IN) return -1;
+    const taken = new Set(r.seats.values());
+    return r.grid.findIndex((g, i) => g.owner === 0 && !taken.has(i) && !r.done.has(i));
+  }
+  /**
+   * Where people are: the busiest matched room that a newcomer can race in right away, about to start or just
+   * begun. Only if there is none does a new search begin.
+   */
   private pool(): Room | null {
     let best: Room | null = null;
     for (const r of this.rooms.values())
-      if (r.open && r.members.length < MAX_PLAYERS && r.members.length > (best?.members.length ?? 0))
+      if (
+        r.open &&
+        r.members.length < MAX_PLAYERS &&
+        r.members.length > (best?.members.length ?? 0) &&
+        (!r.at || this.spare(r) >= 0)
+      )
         best = r;
     return best ?? this.fresh(true);
   }
   /** Lets a newcomer into a race that has only just begun, in place of a computer driver. */
   private dropIn(r: Room, id: number, link: Link) {
-    const now = this.now();
-    if (!r.open || !r.running || now > r.at + DROP_IN) return;
-    const taken = new Set(r.seats.values());
-    const seat = r.grid.findIndex((g, i) => g.owner === 0 && !taken.has(i) && !r.done.has(i));
+    const seat = this.spare(r);
     if (seat < 0) return;
     r.seats.set(id, seat);
     link.send({ t: 'go', at: r.at, grid: r.grid, track: r.track, difficulty: r.difficulty, seat });
@@ -321,6 +333,8 @@ export class Lobby {
         const m = raw as Record<string, unknown>;
         if (m.t === 'ping') return finite(m.c) ? link.send({ t: 'pong', c: m.c, s: this.now() }) : undefined;
         if (m.t === 'join') {
+          // Looking for another match means leaving the last one.
+          if (room && m.pool === true && room.open) leave();
           if (room) return;
           const code = typeof m.room === 'string' ? m.room.trim().toUpperCase() : '';
           const r = m.pool === true ? this.pool() : code ? (this.rooms.get(code) ?? null) : this.fresh();

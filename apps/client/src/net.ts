@@ -10,8 +10,21 @@ export interface Start {
   seat?: number;
 }
 
-/** Game portals and GitHub Pages only host files, so builds for them have no race server to talk to. */
-export const multiplayer = !['portal', 'crazygames', 'site'].includes(import.meta.env.MODE);
+/**
+ * Game portals and GitHub Pages only host files, so builds for them use the race server in `server/cloud`. Set
+ * VITE_RACE_SERVER to use another, or to nothing to leave multiplayer out.
+ */
+const HOSTED =
+  (import.meta.env.VITE_RACE_SERVER as string | undefined) ??
+  'wss://gravity-zero-races.agentcove.workers.dev/race';
+const filesOnly = ['portal', 'crazygames', 'site'].includes(import.meta.env.MODE);
+export const multiplayer = !filesOnly || !!HOSTED;
+/** Players can be anywhere, not only on this network. */
+export const worldwide = filesOnly && !!HOSTED;
+const address = () =>
+  worldwide ? HOSTED : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/race`;
+/** How long to wait for the server to answer, in ms, before giving up on it. */
+const PATIENCE = 5000;
 
 /** One connection to a race server, and the clock shared with it. */
 export class Online {
@@ -33,7 +46,8 @@ export class Online {
   private over = false;
 
   constructor(hello: Extract<ToServer, { t: 'join' }>) {
-    this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/race`);
+    this.ws = new WebSocket(address());
+    setTimeout(() => this.id || this.end('The race server did not answer.'), PATIENCE);
     this.ws.onopen = () => {
       this.send(hello);
       let n = 0;
