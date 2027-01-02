@@ -268,3 +268,44 @@ describe('craft driven elsewhere', () => {
   });
   const queue: { at: number; d: number[] }[] = [];
 });
+
+describe('boost', () => {
+  const loaded = 1 / HANDLING.boostRecharge;
+  const count = (car: ReturnType<typeof solo>['car'], type: string) =>
+    car.events.filter((e) => e.type === type).length;
+
+  it('starts empty and refuses to fire until it has loaded', () => {
+    const { sim, car } = solo('meridian');
+    run(sim, 1.5, { throttle: 1 });
+    run(sim, 0.5, { throttle: 1, boost: true });
+    expect(car.boosting).toBe(false);
+    expect(count(car, 'boostLoading')).toBe(1);
+    expect(car.boostTank).toBeCloseTo(2 * HANDLING.boostRecharge, 1);
+  });
+  it('burns once per load, however long the button is held', () => {
+    const { sim, car } = solo('meridian');
+    run(sim, loaded + 0.1);
+    expect(car.boostTank).toBe(1);
+    expect(count(car, 'boostReady')).toBe(1);
+    car.place(20, 0, 40);
+    run(sim, 0.1, { throttle: 1, boost: true });
+    expect(car.boosting).toBe(true);
+    run(sim, car.cfg.boostCapacity, { throttle: 1, boost: true });
+    expect(car.boosting).toBe(false);
+    car.boostTank = 1;
+    car.place(20, 0, 40);
+    run(sim, 0.5, { throttle: 1, boost: true });
+    expect(car.boosting).toBe(false);
+    expect(count(car, 'boost')).toBe(1);
+  });
+  it('cannot be tapped for a steady trickle', () => {
+    const { sim, car } = solo('meridian');
+    car.boostTank = 1;
+    car.place(20, 0, 40);
+    run(sim, 0.2, { throttle: 1, boost: true });
+    run(sim, 0.1, { throttle: 1 });
+    expect(car.boostTank).toBeGreaterThan(0.8);
+    run(sim, 0.2, { throttle: 1, boost: true });
+    expect(car.boosting).toBe(false);
+  });
+});

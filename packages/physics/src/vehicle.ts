@@ -21,6 +21,9 @@ export type VehicleEvent =
   | { type: 'land'; speed: number }
   | { type: 'pad' }
   | { type: 'charge' }
+  | { type: 'boost' }
+  | { type: 'boostReady' }
+  | { type: 'boostLoading' }
   | { type: 'hit'; speed: number }
   | { type: 'scrape' }
   | { type: 'respawn' };
@@ -61,7 +64,8 @@ export class VehicleController {
   airTime = 0;
   lostTime = 0;
   hold = 0;
-  boostTank = 1;
+  /** 0..1. Empty at the start: every boost has to be loaded first. */
+  boostTank = 0;
   boosting = false;
   drifting = false;
   padTime = 0;
@@ -79,6 +83,8 @@ export class VehicleController {
   picked: GravityTarget | null = null;
 
   private yaw = 0;
+  /** The button was let go since the last boost, so holding it down never fires the next one. */
+  private boostArmed = true;
   private closing = 0;
   private lastSurface = -1;
   private surfaceUp = new Vector3(0, 1, 0);
@@ -443,13 +449,33 @@ export class VehicleController {
       } else if (z.kind === 'charge') {
         if (this.energy.fraction < 0.95) this.events.push({ type: 'charge' });
         this.energy.add(260 * dt);
-        this.boostTank = Math.min(1, this.boostTank + 2 * dt);
+        this.loadBoost(2 * dt);
       } else if (z.kind === 'lock') this.locked = true;
       else {
         this.field = z.kind === 'lowG' ? 'low' : 'high';
         this.fieldTime = 1;
       }
     }
+  }
+
+  private loadBoost(share: number) {
+    if (this.boosting || this.boostTank >= 1) return;
+    this.boostTank = Math.min(1, this.boostTank + share);
+    if (this.boostTank >= 1) this.events.push({ type: 'boostReady' });
+  }
+
+  /** Fires from a full load only, burns while held, and then has to load again. Letting go keeps the rest. */
+  private updateBoost(held: boolean, vf: number, dt: number) {
+    if (this.boosting) {
+      this.boostTank = Math.max(0, this.boostTank - dt / this.cfg.boostCapacity);
+      this.boosting = held && this.boostTank > 0 && vf > 5;
+    } else if (held && this.boostArmed && vf > 5) {
+      this.boostArmed = false;
+      this.boosting = this.boostTank >= 1;
+      this.events.push({ type: this.boosting ? 'boost' : 'boostLoading' });
+    }
+    if (!held) this.boostArmed = true;
+    this.loadBoost((HANDLING.boostRecharge + (this.drifting ? HANDLING.boostDrift : 0)) * dt);
   }
 
   private drive(input: VehicleInput, dt: number) {
@@ -460,9 +486,7 @@ export class VehicleController {
     this.steer += (input.steer - this.steer) * Math.min(1, 12 * dt);
     this.drifting = input.drift && ground && Math.abs(vf) > 18;
 
-    this.boosting = input.boost && this.boostTank > 0.02 && vf > 5;
-    if (this.boosting) this.boostTank = Math.max(0, this.boostTank - dt / c.boostCapacity);
-    else if (!input.boost) this.boostTank = Math.min(1, this.boostTank + HANDLING.boostRecharge * dt);
+    this.updateBoost(input.boost, vf, dt);
     this.padTime = Math.max(0, this.padTime - dt);
 
     const fast = Math.min(1, Math.abs(vf) / c.maxSpeed);
