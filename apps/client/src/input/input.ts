@@ -25,7 +25,7 @@ export class InputManager {
   private edges = new Set<Action>();
   private padButtons: boolean[] = [];
   private padAim = false;
-  private touch: TouchPad;
+  readonly touch: TouchPad;
 
   constructor(canvas: HTMLElement, touchRoot: HTMLElement) {
     this.touch = new TouchPad(touchRoot, (a) => this.act(a));

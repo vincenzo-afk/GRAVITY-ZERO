@@ -10,6 +10,7 @@ interface Skill {
   /** Share of the theoretical corner speed the driver dares to use. */
   corner: number;
   throttle: number;
+  /** 0 never boosts, 1 boosts at the first good chance, and between them the driver sits on a full load. */
   boost: number;
   /** Range of metres into an overlap before shifting. */
   shift: [number, number];
@@ -48,6 +49,8 @@ export class AiDriver {
   private seed: number;
   private shiftAt: number;
   private stuck = 0;
+  /** Seconds the boost has been loaded. */
+  private readyFor = 0;
   private reverse = 0;
   /** Side chosen for the barrier ahead, kept until it is passed. */
   private dodge = 0;
@@ -161,12 +164,13 @@ export class AiDriver {
     if (speed > limit + 2) input.brake = Math.min(1, (speed - limit) / 12);
     else if (speed < limit) input.throttle = this.skill.throttle;
     if (tight > 0.011) input.level = 'high';
+    this.readyFor = car.boostTank >= 1 ? this.readyFor + sim.dt : 0;
     input.boost =
       !leap &&
       this.skill.boost > 0 &&
       tight < 0.003 &&
       limit > 95 &&
-      car.boostTank > 1 - this.skill.boost * 0.7;
+      (car.boosting || this.readyFor > (1 - this.skill.boost) * 8);
 
     for (const n of track.shifts) {
       if (n.fromSurface !== car.surface) continue;

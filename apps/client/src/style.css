@@ -469,8 +469,18 @@ tr.me {
   background: var(--good);
   transform-origin: right;
 }
+.boost-fill {
+  opacity: 0.6;
+}
+.ready .boost-fill {
+  opacity: 1;
+}
 .boost-fill.hot {
   background: #fff;
+  opacity: 1;
+}
+.boost.ready {
+  box-shadow: 0 0 0 2px var(--good);
 }
 #hud small {
   color: #cdd7df;
@@ -1039,4 +1049,14 @@ tr.me {
 .home .actions button {
   white-space: nowrap;
   padding-inline: 12px;
+}
+
+/* The touch Boost button doubles as its own gauge. */
+#touch .boost-key:not(.on) {
+  background: linear-gradient(0deg, #6df0d259 var(--load, 0%), #0a0f15a8 0);
+  color: var(--dim);
+}
+#touch .boost-key.ready:not(.on) {
+  border-color: var(--good);
+  color: var(--ink);
 }

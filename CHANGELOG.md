@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The boost has to load before it fires, about eight seconds from empty, and then burns in one go while you hold the
+  button. Tapping or holding it no longer gives an endless trickle. Everyone starts empty, computer drivers included
+- Drifting loads the boost faster, and violet charge strips still fill it
+- The display counts down to the next boost, and the touch Boost button fills as it loads
+
 ## 1.1.0, 1 January 2027
 
 ### New

@@ -485,7 +485,12 @@ export class Session {
           this.audio.pad();
           break;
         case 'charge':
+        case 'boostReady':
           this.audio.charge();
+          break;
+        case 'boostLoading':
+          this.audio.denied();
+          this.hud?.refuseBoost();
           break;
         case 'hit':
           this.audio.hit(e.speed);

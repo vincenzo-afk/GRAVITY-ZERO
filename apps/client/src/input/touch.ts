@@ -108,6 +108,17 @@ export class TouchPad {
     document.body.classList.toggle('touch', device.touch);
   }
 
+  /** The Boost button fills from the bottom while it loads, and lights up when it can be used. */
+  setBoost(load: number) {
+    const k = Math.floor(load * 50) / 50;
+    if (k === this.load) return;
+    this.load = k;
+    const b = this.root.querySelector<HTMLElement>('.boost-key')!;
+    b.style.setProperty('--load', `${k * 100}%`);
+    b.classList.toggle('ready', k >= 1);
+  }
+  private load = -1;
+
   clear() {
     this.held.clear();
     this.steer = 0;

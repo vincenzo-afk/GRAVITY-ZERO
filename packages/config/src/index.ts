@@ -47,7 +47,7 @@ export interface VehicleConfig {
   /** Hover spring stiffness. */
   surfaceAdhesion: number;
   boostForce: number;
-  /** Seconds of boost in a full tank. */
+  /** Seconds that one full boost burns. */
   boostCapacity: number;
   gravityTransition: number;
   energyRegen: number;
@@ -188,7 +188,10 @@ export const HANDLING = {
   draftRange: 30,
   reverseSpeed: 16,
   boostSpeedBonus: 20,
-  boostRecharge: 0.16,
+  /** Share of the boost that loads each second. It fires only when full, so this is the wait between boosts. */
+  boostRecharge: 0.13,
+  /** Extra loading while drifting, as a reward for taking corners well. */
+  boostDrift: 0.16,
   padImpulse: 62,
   padDuration: 0.9,
   /** Multipliers for holding low or high gravity. */

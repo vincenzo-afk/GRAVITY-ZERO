@@ -371,7 +371,7 @@ export class Menu {
               k('drift'),
               ' slides the tail, ',
               k('boost'),
-              ' burns the boost tank.',
+              ' fires the boost once it has loaded. Drifting loads it faster.',
             ),
           !device.touch &&
             item(
