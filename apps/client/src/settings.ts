@@ -1,6 +1,7 @@
 import { defaultStyle, sanitizeStyle, VEHICLES, type CraftStyle } from '@gz/config';
 import { readCareer, readStars, type Cup, type GhostLap, type RaceLength } from '@gz/game-core';
 import { seedOf, type TrackId } from '@gz/tracks';
+import { LINES } from './device';
 import { defaultTouch, sanitizeTouch } from './input/layout';
 import { portal } from './portal';
 
@@ -64,6 +65,10 @@ const PAD_NAMES =
 export const padName = (n: number) => (n < 0 ? 'Not set' : (PAD_NAMES[n] ?? `Button ${n + 1}`));
 
 export type Quality = 'auto' | 'low' | 'medium' | 'high';
+/** Automatic follows the frame rate, `screen` draws every pixel there is, and a number is that many lines. */
+export type Resolution = 'auto' | 'screen' | 720 | 1080 | 1440 | 2160 | 4320;
+/** Most pictures a second. 0 follows the screen. */
+export const RATES = [0, 30, 60, 90, 120] as const;
 export interface Settings {
   quality: Quality;
   master: number;
@@ -75,8 +80,8 @@ export interface Settings {
   colorblind: boolean;
   hudScale: number;
   ghost: boolean;
-  /** Always draw every pixel of the screen, up to 4K. */
-  fullRes: boolean;
+  resolution: Resolution;
+  fps: number;
   showFps: boolean;
   bloom: boolean;
   /** Save the craft from falls that are otherwise certain. */
@@ -109,7 +114,8 @@ const defaults = (): Settings => ({
   colorblind: false,
   hudScale: 1,
   ghost: true,
-  fullRes: false,
+  resolution: 'auto',
+  fps: 0,
   showFps: false,
   bloom: true,
   assist: true,
@@ -162,9 +168,37 @@ export const settings: Settings = {
   pad: { ...base.pad, ...saved?.pad },
 };
 settings.style = sanitizeStyle(settings.style);
+// Before there was a choice of sizes, a tick box asked for every pixel.
+if ((saved as { fullRes?: boolean } | null)?.fullRes && !saved?.resolution) settings.resolution = 'screen';
+if (
+  settings.resolution !== 'auto' &&
+  settings.resolution !== 'screen' &&
+  !LINES.includes(settings.resolution)
+)
+  settings.resolution = 'auto';
+if (!(RATES as readonly number[]).includes(settings.fps)) settings.fps = 0;
 if (settings.raceLength !== 'sprint') settings.raceLength = 'full';
 if (!VEHICLES.some((v) => v.id === settings.vehicle)) settings.vehicle = base.vehicle;
 export const saveSettings = () => write('gz.settings', settings);
+
+/**
+ * 4K and 8K can be more than a device survives. A note is kept while the first pictures are drawn; if it is still
+ * there at the next start, the last one ended badly and the size goes back to automatic.
+ */
+const TRIAL = 'gz.trial';
+if (read(TRIAL)) {
+  settings.resolution = 'auto';
+  saveSettings();
+  write(TRIAL, false);
+}
+let trial = 0;
+export function tryResolution() {
+  clearTimeout(trial);
+  const big = typeof settings.resolution === 'number' && settings.resolution >= 2160;
+  write(TRIAL, big);
+  if (big) trial = window.setTimeout(() => write(TRIAL, false), 6000);
+}
+addEventListener('pagehide', () => write(TRIAL, false));
 
 /** Ready-made key sets. Picking one clears the second keys. */
 export function useKeys(set: 'wasd' | 'arrows') {

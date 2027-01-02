@@ -61,7 +61,9 @@ Game sites are next: [docs/PUBLISHED.md](docs/PUBLISHED.md) lists where the game
 - **Sky and shadows:** volumetric clouds lit by the sun or moon, and tower shadows across the course at every quality.
 - **Global illumination:** light bounces off towers, decks and streets at every quality. High quality adds live bounce
   from flames and neon, and screen-space reflections on the road, strongest on wet maps.
-- **4K:** tick "Full resolution" in Settings to draw every pixel, and "Show frame rate" to see the result.
+- **Up to 8K and 120 FPS:** choose the quality, the resolution (720p to 8K) and the frame rate (30 to 120) in Settings.
+  Sizes the device cannot draw are greyed out. 8K needs one of the fastest graphics cards, and 120 FPS a 120 Hz screen.
+  Tick "Show frame rate" to see the result.
 - **Smoothness:** resolution follows the frame rate, and lighting is simplified on phones and on computers without a
   graphics card.
 - **Options:** remappable controls, touch, gamepad, motion comfort, high-visibility colours, HUD size, quality tiers.

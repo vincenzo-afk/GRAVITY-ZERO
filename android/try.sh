@@ -19,6 +19,9 @@ adb shell input tap $((w / 2)) $((h / 2))
 sleep 6
 shot 2-menu
 adb shell input keyevent KEYCODE_ENTER
+sleep 6
+shot 2-tracks
+adb shell input keyevent KEYCODE_ENTER
 sleep 40
 shot 3-race
 adb shell input keyevent KEYCODE_BACK

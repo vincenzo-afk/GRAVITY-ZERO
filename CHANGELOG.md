@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.3.0, 2 January 2027
+
+### New
+
+- Choose the resolution: automatic, this screen, or 720p, 1080p, 1440p, 4K or 8K. Sizes the device cannot draw are greyed
+  out
+- Choose the frame rate: match the screen, or up to 30, 60, 90 or 120 a second. Automatic resolution works towards it
+- If a graphics card cannot hold 4K or 8K, the game says so and goes back to automatic
+
+### Changed
+
+- About a fifth less work for every picture at low quality: what lies hidden behind the track is no longer shaded, and the
+  glow costs a third of what it did
+
+### Fixed
+
+- Moving a volume slider no longer rebuilds the picture
+
 ## 1.2.0, 2 January 2027
 
 ### New

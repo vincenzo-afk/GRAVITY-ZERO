@@ -60,6 +60,7 @@ export class Fleet {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.setColorAt(0, new THREE.Color(1, 1, 1));
       mesh.frustumCulled = false;
+      mesh.renderOrder = -3;
       mesh.count = 0;
       p = { mesh, livery, slots: [] };
       this.pools.set(key, p);

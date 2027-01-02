@@ -25,7 +25,9 @@ input device or renderer. A lint rule keeps browser globals out of `packages/`.
 - `screen.ts` holds the high tier's reflections and on-screen light bounce. Both read a copy of the last frame that
   is at most 1280 pixels wide, so only the reflection march itself grows with resolution.
 - Textures are painted once per visit and a track's world is kept, so restarting a race takes milliseconds.
-- Resolution aims for 60 frames a second and never exceeds 4K. If a cut does not help, it is undone.
+- On Automatic, resolution aims for the chosen frame rate and never exceeds 4K. If a cut does not help, it is undone.
+- A player can fix the resolution, up to 8K where the graphics card's texture limit allows. If the page dies while the
+  first pictures of 4K or 8K are drawn, the next start is back on Automatic.
 - `particles.ts` draws every spark, flame, puff and raindrop in one call; the graphics side moves them.
 - Bloom runs on every tier: inside `Post` on high, and as the lighter `Glow` on the others.
 - Distant craft drop their small parts.

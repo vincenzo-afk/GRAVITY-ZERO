@@ -56,16 +56,16 @@ export function homeScreen(menu: Menu, hooks: MenuHooks) {
         'div',
         { class: 'extras' },
         gpu.software &&
-          settings.fullRes &&
+          settings.resolution !== 'auto' &&
           el(
             'p',
             { class: 'slow' },
-            'Full resolution is on. This PC draws without its graphics card, so the game runs at less than half speed.',
+            'The resolution is fixed. This PC draws without its graphics card, so Automatic runs much faster.',
             el(
               'button',
               {
                 onclick: () => {
-                  settings.fullRes = false;
+                  settings.resolution = 'auto';
                   saveSettings();
                   hooks.onSettings();
                   back();

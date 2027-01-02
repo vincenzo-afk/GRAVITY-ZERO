@@ -55,6 +55,8 @@ const LENS = `uniform sampler2D src,near,far; uniform float blur,time,bloom,warp
 export class Post {
   private scene: THREE.WebGLRenderTarget;
   private small: THREE.WebGLRenderTarget[] = [];
+  /** Pixels between the reads that feed the glow. */
+  private step = 1;
   /** The picture at half size with distance in alpha, and the light gathered from it. */
   private copied: THREE.WebGLRenderTarget;
   private light: THREE.WebGLRenderTarget[];
@@ -100,8 +102,9 @@ export class Post {
   ) {
     this.scene = new THREE.WebGLRenderTarget(w, h, {
       type: THREE.HalfFloatType,
-      // At 4K the pixels are small enough that two samples do the work of four.
-      samples: w * h > 4.5e6 ? 2 : 4,
+      // The smaller the pixels, the fewer samples each needs. At 8K memory would run out long before the eye
+      // could tell.
+      samples: w * h > 12e6 ? 0 : w * h > 4.5e6 ? 2 : 4,
       depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType),
     });
     // Reflections and bounced light are soft, so their size stops growing well short of 4K.
@@ -120,13 +123,17 @@ export class Post {
           depthBuffer: false,
         }),
     );
-    for (const k of [4, 4, 16, 16])
+    this.step = Math.max(1, w / 3840);
+    for (const n of [4, 4, 16, 16]) {
+      // Glow is soft too: past 4K it keeps the size it has there.
+      const k = n * this.step;
       this.small.push(
         new THREE.WebGLRenderTarget(Math.max(1, Math.ceil(w / k)), Math.max(1, Math.ceil(h / k)), {
           type: THREE.HalfFloatType,
           depthBuffer: false,
         }),
       );
+    }
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.lens);
     this.quad.frustumCulled = false;
     this.stage.add(this.quad);
@@ -184,7 +191,7 @@ export class Post {
     this.remember(camera);
     if (settings.bloom) {
       this.bright.uniforms.src.value = this.scene.texture;
-      this.bright.uniforms.dir.value.set(1 / this.scene.width, 1 / this.scene.height);
+      this.bright.uniforms.dir.value.set(this.step / this.scene.width, this.step / this.scene.height);
       this.run(this.bright, b);
       this.blurInto(b, a, b);
       this.blurInto(b, c, d);
@@ -217,15 +224,18 @@ const PICK = `uniform sampler2D src; uniform vec2 dir; varying vec2 u;
     float top=max(c.r,max(c.g,c.b)), low=min(c.r,min(c.g,c.b));
     gl_FragColor=vec4(c*c*smoothstep(.72,1.,top)*(.35+.65*smoothstep(.1,.6,top-low)+.5*smoothstep(.9,1.,low)),1.);
   }`;
-const LAY = `uniform sampler2D near,far; varying vec2 u;
+const MIX = `uniform sampler2D near,far; varying vec2 u;
   void main(){ gl_FragColor=vec4(texture2D(near,u).rgb*.38+texture2D(far,u).rgb*.42,1.); }`;
+const LAY = `uniform sampler2D src; varying vec2 u; void main(){ gl_FragColor=vec4(texture2D(src,u).rgb,1.); }`;
 
 /**
  * Bloom for the tiers that draw straight to the screen. The finished picture is copied back, its lights are
- * spread out on small copies, and the result is added on top in a single pass.
+ * spread out on small copies, and the result is added on top in a single pass with a single read.
  */
 export class Glow {
-  private copy: THREE.FramebufferTexture;
+  /** The whole picture, where smoothed edges rule out shrinking it on the way. */
+  private copy: THREE.FramebufferTexture | null = null;
+  private half: THREE.WebGLRenderTarget | null = null;
   private small: THREE.WebGLRenderTarget[];
   private stage = new THREE.Scene();
   private cam = new THREE.Camera();
@@ -247,20 +257,28 @@ export class Glow {
     });
   private pick = this.pass(PICK, { src: { value: null }, dir: { value: new THREE.Vector2() } });
   private soften = this.pass(BLUR, { src: { value: null }, dir: { value: new THREE.Vector2() } });
-  private lay = this.pass(LAY, { near: { value: null }, far: { value: null } }, true);
+  private mix = this.pass(MIX, { near: { value: null }, far: { value: null } });
+  private lay = this.pass(LAY, { src: { value: null } }, true);
 
   constructor(
     private gl: THREE.WebGLRenderer,
     readonly w: number,
     readonly h: number,
   ) {
-    this.copy = new THREE.FramebufferTexture(w, h);
-    // The canvas has no alpha, and some drivers refuse to copy it into a picture that does.
-    this.copy.format = THREE.RGBFormat;
-    this.copy.internalFormat = 'RGB8';
-    this.copy.minFilter = this.copy.magFilter = THREE.LinearFilter;
-    this.copy.generateMipmaps = false;
-    this.small = [4, 4, 12, 12].map(
+    if (gl.getContext().getContextAttributes()?.antialias) {
+      this.copy = new THREE.FramebufferTexture(w, h);
+      // The canvas has no alpha, and some drivers refuse to copy it into a picture that does.
+      this.copy.format = THREE.RGBFormat;
+      this.copy.internalFormat = 'RGB8';
+      this.copy.minFilter = this.copy.magFilter = THREE.LinearFilter;
+      this.copy.generateMipmaps = false;
+    } else {
+      const k = Math.min(0.5, 1920 / w);
+      this.half = new THREE.WebGLRenderTarget(Math.ceil(w * k), Math.ceil(h * k), { depthBuffer: false });
+      gl.initRenderTarget(this.half);
+    }
+    const s = Math.max(1, w / 3840);
+    this.small = [4 * s, 4 * s, 12 * s, 12 * s].map(
       (k) =>
         new THREE.WebGLRenderTarget(Math.max(2, Math.ceil(w / k)), Math.max(2, Math.ceil(h / k)), {
           depthBuffer: false,
@@ -290,21 +308,37 @@ export class Glow {
   render() {
     const { gl } = this;
     const [a, b, c, d] = this.small;
-    gl.copyFramebufferToTexture(this.copy);
+    if (this.copy) gl.copyFramebufferToTexture(this.copy);
+    else this.shrink();
     const auto = gl.autoClear;
     gl.autoClear = false;
-    this.pick.uniforms.src.value = this.copy;
-    this.pick.uniforms.dir.value.set(1 / this.w, 1 / this.h);
+    this.pick.uniforms.src.value = this.copy ?? this.half!.texture;
+    if (this.half) this.pick.uniforms.dir.value.set(1 / this.half.width, 1 / this.half.height);
+    else this.pick.uniforms.dir.value.set(1 / this.w, 1 / this.h);
     this.run(this.pick, b);
     this.blur(b.texture, a, b);
     this.blur(b.texture, c, d);
-    this.lay.uniforms.near.value = b.texture;
-    this.lay.uniforms.far.value = d.texture;
+    this.mix.uniforms.near.value = b.texture;
+    this.mix.uniforms.far.value = d.texture;
+    this.run(this.mix, a);
+    this.lay.uniforms.src.value = a.texture;
     this.run(this.lay, null);
     gl.autoClear = auto;
   }
+  /** Copies the screen at half size in one go, which moves a quarter of the data. */
+  private shrink() {
+    const g = this.gl.getContext() as WebGL2RenderingContext;
+    const { state, properties } = this.gl;
+    const { half } = this;
+    const to = (properties.get(half) as { __webglFramebuffer: WebGLFramebuffer }).__webglFramebuffer;
+    state.bindFramebuffer(g.READ_FRAMEBUFFER, null);
+    state.bindFramebuffer(g.DRAW_FRAMEBUFFER, to);
+    const { width, height } = half!;
+    g.blitFramebuffer(0, 0, this.w, this.h, 0, 0, width, height, g.COLOR_BUFFER_BIT, g.LINEAR);
+  }
   dispose() {
-    for (const t of [this.copy, ...this.small, this.pick, this.soften, this.lay, this.quad.geometry])
-      t.dispose();
+    for (const t of [this.copy, this.half, ...this.small, this.pick, this.soften, this.mix, this.lay])
+      t?.dispose();
+    this.quad.geometry.dispose();
   }
 }

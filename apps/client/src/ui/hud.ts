@@ -74,7 +74,7 @@ export class Hud {
   private wasHot = false;
   private boostBox: HTMLElement;
   private boostText: Text;
-  private mapTick = 0;
+  private mapped = 0;
   private course = el('canvas', { width: 220, height: 220 });
 
   constructor(
@@ -348,7 +348,12 @@ export class Hud {
       t.flash.node.classList.remove('on');
       this.flashUntil = 0;
     }
-    if (this.mapTick++ % 4 === 0) this.drawMap(s);
+    // Fifteen times a second is plenty for dots this small, whatever the frame rate.
+    const now = performance.now();
+    if (now - this.mapped > 62) {
+      this.mapped = now;
+      this.drawMap(s);
+    }
   }
 
   /** Seconds to the craft in front, or the lead over second place. */
