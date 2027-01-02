@@ -3,11 +3,11 @@ import { AiDriver, initPhysics, RaceSim, type Difficulty } from '@gz/physics';
 import { getTrack, type TrackId } from '@gz/tracks';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-function race(id: TrackId, difficulty: Difficulty, vehicles: number[], seed = 1, limit = 200) {
+function race(id: TrackId, difficulty: Difficulty, vehicles: number[], seed = 1, limit = 200, laps = 3) {
   const sim = new RaceSim(
     getTrack(id),
     vehicles.map((v, i) => ({ vehicle: VEHICLES[v], name: String(i) })),
-    { laps: 3 },
+    { laps },
   );
   const ai = sim.racers.map((_, i) => new AiDriver(difficulty, seed + i));
   let respawns = 0;
@@ -60,6 +60,25 @@ export function raceSuite(id: TrackId) {
       const fast = race(id, 'advanced', [0]).times;
       expect(race(id, 'advanced', [0]).times).toEqual(fast);
       expect(race(id, 'beginner', [0]).times[0]).toBeGreaterThan(fast[0]);
+    });
+  });
+}
+
+/** A lap of one of the long courses, alone and in a full grid. */
+export function worldSuite(ids: TrackId[]) {
+  beforeAll(() => initPhysics());
+  describe.each(ids)('%s can be raced', (id) => {
+    it('by any craft without falling off', () => {
+      let crashes = 0;
+      for (const v of VEHICLES.keys()) {
+        const r = race(id, 'intermediate', [v], 1, 200, 1);
+        expect(r).toMatchObject({ finished: true, respawns: 0 });
+        crashes += r.crashes;
+      }
+      expect(crashes).toBeLessThanOrEqual(1);
+    });
+    it.each(['beginner', 'advanced'] as const)('by six %s drivers at once', (d) => {
+      expect(race(id, d, [0, 1, 2, 3, 4, 5], 1, 200, 1).finished).toBe(true);
     });
   });
 }
