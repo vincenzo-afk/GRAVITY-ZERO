@@ -103,6 +103,9 @@ const SPOT = `
     spot=vec4(at,1.); facing=vec4(dot(n,sun)<0.?-n:n,1.); paint=vec4(colour,1.);
   }`;
 
+const PLAIN = `uniform highp sampler2D src; layout(location=0) out highp vec4 colour;
+  void main(){ colour=texelFetch(src,ivec2(gl_FragCoord.xy),0); }`;
+
 const DIRECTIONS = 32;
 
 export interface Caster {
@@ -231,8 +234,28 @@ export function bakeGi(
   // Rows were laid out so that the picture is already in the order of a 3D texture.
   const one = cells.x * rows * 4;
   const data = new Uint16Array(one * 3);
-  for (let i = 0; i < 3; i++)
-    gl.readRenderTargetPixels(sum, 0, 0, cells.x, rows, data.subarray(i * one, (i + 1) * one), undefined, i);
+  // Read by way of a target with a single picture: some Android drivers mix up the three otherwise.
+  const single = new THREE.WebGLRenderTarget(cells.x, rows, {
+    type: THREE.HalfFloatType,
+    minFilter: THREE.NearestFilter,
+    magFilter: THREE.NearestFilter,
+    depthBuffer: false,
+  });
+  const plain = new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    vertexShader: QUAD,
+    fragmentShader: PLAIN,
+    uniforms: { src: { value: null } },
+    depthTest: false,
+    depthWrite: false,
+  });
+  quad.material = plain;
+  for (let i = 0; i < 3; i++) {
+    plain.uniforms.src.value = sum.textures[i];
+    gl.setRenderTarget(single);
+    gl.render(page, eye);
+    gl.readRenderTargetPixels(single, 0, 0, cells.x, rows, data.subarray(i * one, (i + 1) * one));
+  }
   const map = new THREE.Data3DTexture(data, cells.x, cells.z, cells.y * 3);
   map.type = THREE.HalfFloatType;
   map.minFilter = map.magFilter = THREE.LinearFilter;
@@ -240,7 +263,8 @@ export function bakeGi(
 
   gl.setRenderTarget(before);
   gl.autoClear = autoClear;
-  for (const t of [sum, shot, depth, seen, flat, fromSky, fromSun, ...spots, quad.geometry]) t.dispose();
+  for (const t of [single, plain, sum, shot, depth, seen, flat, fromSky, fromSun, ...spots, quad.geometry])
+    t.dispose();
 
   return {
     use() {
