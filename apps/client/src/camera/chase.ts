@@ -109,5 +109,15 @@ export class ChaseCamera {
       (Math.atan(Math.tan(((this.fov + this.punch * 7) * Math.PI) / 360) * narrow) * 360) / Math.PI,
     );
     this.camera.updateProjectionMatrix();
+    this.mend();
+  }
+  /** One number gone wrong would stay wrong for ever, as each of these builds on its last value. */
+  private mend() {
+    if (Number.isFinite(this.camera.position.x + this.camera.quaternion.w + this.camera.fov)) return;
+    this.lag = this.bank = this.punch = this.shake = this.orbit = 0;
+    this.fov = 70;
+    this.rot.identity();
+    this.camera.position.set(0, 0, 0);
+    this.camera.quaternion.identity();
   }
 }
