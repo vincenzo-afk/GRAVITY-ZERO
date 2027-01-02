@@ -6,6 +6,7 @@
 
 [![Play in your browser](https://img.shields.io/badge/Play-in_your_browser-45cfee?style=for-the-badge)](https://vincenzo-afk.github.io/GRAVITY-ZERO/)
 [![Get the Android app](https://img.shields.io/badge/Get-the_Android_app-ffb340?style=for-the-badge)](https://github.com/vincenzo-afk/GRAVITY-ZERO/releases/latest)
+[![Play on itch.io](https://img.shields.io/badge/Play_on-itch.io-fa5c5c?style=for-the-badge&logo=itchdotio&logoColor=white)](https://vincenzo-afk.itch.io/gravity-zero)
 
 [![CI](https://github.com/vincenzo-afk/GRAVITY-ZERO/actions/workflows/ci.yml/badge.svg)](https://github.com/vincenzo-afk/GRAVITY-ZERO/actions/workflows/ci.yml)
 [![Web version](https://github.com/vincenzo-afk/GRAVITY-ZERO/actions/workflows/pages.yml/badge.svg)](https://github.com/vincenzo-afk/GRAVITY-ZERO/actions/workflows/pages.yml)
