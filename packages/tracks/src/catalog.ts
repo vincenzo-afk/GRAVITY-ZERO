@@ -1,6 +1,7 @@
 import { TrackBuilder } from './builder';
 import type { Track } from './geometry';
 import { MAX_SEED, randomTrack } from './random';
+import { worldTrack, type WorldId } from './worlds';
 
 /** Floor, wall, bowl, platforms, ceiling: every core idea once, with room to breathe. */
 function meridian(): Track {
@@ -73,12 +74,30 @@ function cathedral(): Track {
   return b.close();
 }
 
-const builders = { meridian, helix, cathedral };
-type FixedId = keyof typeof builders;
+const city = { meridian, helix, cathedral };
+type FixedId = keyof typeof city | WorldId;
 export type TrackId = FixedId | `random-${number}`;
-export const TRACK_IDS = Object.keys(builders) as FixedId[];
+/** From the gentlest to the hardest, roughly. */
+export const TRACK_IDS: FixedId[] = [
+  'meridian',
+  'tidewater',
+  'solar',
+  'neon',
+  'coaster',
+  'caldera',
+  'helix',
+  'orbit',
+  'vertigo',
+  'tempest',
+  'ember',
+  'cathedral',
+  'aurora',
+  'crystal',
+];
+const lay = (id: FixedId) =>
+  id in city ? city[id as keyof typeof city]() : (worldTrack(id as WorldId) as Track);
 
-/** Seed of a random map's id, or null for the three fixed tracks and anything malformed. */
+/** Seed of a random map's id, or null for the fixed tracks and anything malformed. */
 export function seedOf(id: string): number | null {
   const m = /^random-(\d{1,5})$/.exec(id);
   return m && +m[1] <= MAX_SEED ? +m[1] : null;
@@ -92,7 +111,7 @@ export function getTrack(id: TrackId): Track {
   const seed = seedOf(id);
   // Keep only the newest random map; players may roll dozens.
   if (seed !== null) for (const k of cache.keys()) if (seedOf(k) !== null) cache.delete(k);
-  t = seed !== null ? randomTrack(seed) : builders[id as FixedId]();
+  t = seed !== null ? randomTrack(seed) : lay(id as FixedId);
   cache.set(id, t);
   return t;
 }
