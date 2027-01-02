@@ -127,6 +127,14 @@ export class TrackBuilder {
     this.advance(Math.abs(a) * radius, (k) => this.rotate(this.cur.u.clone(), -a * k));
     return this;
   }
+  /** Bends by compass heading, whatever surface the route is on. Positive turns right. */
+  corner(degrees: number, radius: number) {
+    const { f, u } = this.cur;
+    if (Math.abs(u.y) > 0.7) return this.turn(degrees * Math.sign(u.y), radius);
+    // On a wall the surface itself curls, so steering left or right becomes pitch.
+    const right = new Vector3(-f.z, 0, f.x);
+    return this.pitch(degrees * (u.dot(right) >= 0 ? 1 : -1), Math.max(95, radius));
+  }
   /** Positive lifts the nose: a climb on the floor, a sweeping bowl on a wall. */
   pitch(degrees: number, radius: number) {
     const a = degrees * DEG;
@@ -138,6 +146,17 @@ export class TrackBuilder {
     const a = degrees * DEG;
     this.advance(length, (k) => this.rotate(this.cur.f.clone(), a * k));
     return this;
+  }
+  /**
+   * All the way over and back to level. The road leans `aside` degrees as it goes round, so that it comes down
+   * beside where it went up rather than through it.
+   */
+  loop(radius: number, aside = 7) {
+    this.turn(aside, 115);
+    const axis = this.cur.r.clone().applyAxisAngle(this.cur.u, aside * DEG);
+    const a = Math.PI * 2;
+    this.advance((a * radius) / Math.cos(aside * DEG), (k) => this.rotate(axis, a * k));
+    return this.turn(-aside, 115);
   }
   /** Rise or fall by roughly `height` and level out again. */
   hill(degrees: number, radius: number, straight: number) {
