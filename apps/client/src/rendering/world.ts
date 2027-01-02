@@ -142,6 +142,8 @@ export class World {
         new THREE.Mesh(this.railGeometry(s), rail),
       ]) {
         m.receiveShadow = detail;
+        // Before the towers, as the road hides many of them and hidden pixels need no colour.
+        m.renderOrder = -2;
         this.group.add(m);
         // Decks and undersides cast through the course map instead, which is drawn only once.
         if (m.material === rail) m.castShadow = detail;
