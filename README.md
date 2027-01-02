@@ -48,7 +48,8 @@ Game sites are next: [docs/PUBLISHED.md](docs/PUBLISHED.md) lists where the game
 - **Stages:** six chapters with three stars to win on every stage. Stars open the next chapter.
 - **Random maps:** endless generated courses in any of those places. Each has a number, so you can share it.
 - **Challenges:** send a friend a link with your best lap in it. They open it in a browser and try to beat you. It needs no server.
-- **Multiplayer:** a shared pool and private races for up to six, with ready-made taunts on keys 1 to 6.
+- **Multiplayer:** **Play online** looks for other players for three seconds, then starts. People come first, and computer
+  drivers only fill the empty places. Private races for up to six, and ready-made taunts on keys 1 to 6.
 - **Career:** medals for lap times, records, totals and twelve awards, kept in the browser.
 - **Craft:** Kestrel, Anvil, Wisp, Mantis, Comet and Bulwark, which differ in speed, grip and gravity transition.
 - **Garage:** any two colours, twelve patterns, number, exhaust, ribbon of light, wing and a grip or speed setup.
@@ -132,12 +133,20 @@ pnpm dev          # then open the address it prints
 ## Play with others
 
 Run `pnpm play` and give the "On your network" address to people on the same Wi-Fi, on computers or phones. Everyone
-picks Multiplayer, then **Play now**. Whoever is there races together, and computer drivers fill the empty places.
-Arrive early in a race and you take over one of their craft. For friends only, start a private race and share its code.
+picks **Play online**. The game looks for players for three seconds and then starts. Whoever is there races together, and
+computer drivers fill only the empty places. Arrive in the first two minutes of a race and you take over one of their craft.
+For friends only, pick **Private race** and share its code.
 
 Windows may ask to let Node.js through the firewall the first time; others can only connect if you allow it. To play
 over the internet, run the same server (`pnpm build`, then `pnpm tsx server/main.ts`) on a host that supports
 WebSockets. One running server is one pool.
+
+Websites that only host files need a race server elsewhere. `server/cloud` holds one for Cloudflare's free plan:
+
+1. `pnpm deploy:races` puts it online and prints its address
+2. Build with that address in `VITE_RACE_SERVER`, such as `wss://gravity-zero-races.example.workers.dev/race`
+
+Builds for game sites leave out multiplayer unless that is set.
 
 Hold a phone sideways. Add `?touch` to
 try the touch controls on a computer.
@@ -158,6 +167,7 @@ and multiplayer (phase 4) are done. Not started: online leaderboards, a server t
 | `packages/tracks`    | Track builder, the courses, geometry queries                   |
 | `packages/physics`   | Rapier world, vehicle and gravity controller, AI. No rendering |
 | `server`             | Serves the built game and its multiplayer races                |
+| `server/cloud`       | The same races, hosted on Cloudflare                           |
 | `android`            | The Android app around the game                                |
 | `store-assets`       | Texts, covers and screenshots for game sites                   |
 | `apps/client`        | Three.js view, camera, HUD, menus, audio                       |

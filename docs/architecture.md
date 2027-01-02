@@ -45,11 +45,13 @@ Each computer simulates its own craft and hears where the others are, so steerin
 - `packages/game-core/src/net.ts` holds the messages and the `Lobby`: rooms, the pool, and who may speak for which
   craft. It has no sockets or timers, so tests can drive it.
 - `server/socket.ts` is a small WebSocket server at `/race`. The development server, `vite preview` and
-  `server/main.ts` all attach it. It accepts only pages from its own address, and limits size and rate.
+  `server/main.ts` all attach it. It limits size and rate, and `server/origins.ts` lists the sites it accepts.
+- `server/cloud/worker.ts` runs the same `Lobby` on Cloudflare, in one Durable Object, so that players on every site meet.
 - Positions are sent about twenty times a second, and the server passes them on in one message per turn. Clients
   carry the last one forward along its velocity (`VehicleController.follow`).
 - One player, the `pilot`, drives the bots. When the pilot leaves, the next player takes over (`takeOver`).
-- The pool has no host: `Lobby.tick` starts its races. A newcomer in the first 50 seconds takes over a bot.
+- The pool has no host: `Lobby.tick` starts a race three seconds after its first player arrives. A newcomer goes to the
+  busiest race that is waiting or in its first two minutes, where they take over a bot.
 - Players send numbers for taunts, never text.
 
 Results are trusted: a modified client could send false positions or times. Rooms live in one process's memory, so
