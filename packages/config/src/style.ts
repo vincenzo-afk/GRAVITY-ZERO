@@ -4,7 +4,20 @@ export type Setup = 'grip' | 'balanced' | 'speed';
 export type Wing = 'none' | 'low' | 'high';
 export const SETUPS: Setup[] = ['grip', 'balanced', 'speed'];
 export const WINGS: Wing[] = ['none', 'low', 'high'];
-export const PATTERNS = ['Twin stripes', 'Single band', 'Chevrons', 'Split', 'Hazard', 'Plain'];
+export const PATTERNS = [
+  'Twin stripes',
+  'Single band',
+  'Chevrons',
+  'Split',
+  'Hazard',
+  'Plain',
+  'Checker',
+  'Lightning',
+  'Flames',
+  'Camo',
+  'Fade',
+  'Stars',
+];
 
 /** How a player has made a craft their own. Small enough to send to other players. */
 export interface CraftStyle {
@@ -14,6 +27,8 @@ export interface CraftStyle {
   pattern: number;
   number: number;
   flame: number;
+  /** Colour of the ribbon of light behind, or white to match the paint. */
+  trail: number;
   wing: Wing;
   setup: Setup;
 }
@@ -24,6 +39,7 @@ export const defaultStyle = (paint = 0x2fc4e8): CraftStyle => ({
   pattern: 0,
   number: 7,
   flame: 0xffffff,
+  trail: 0xffffff,
   wing: 'low',
   setup: 'balanced',
 });
@@ -39,6 +55,7 @@ export function sanitizeStyle(raw: unknown, base = defaultStyle()): CraftStyle {
     pattern: int(r.pattern, PATTERNS.length - 1, base.pattern),
     number: int(r.number, 99, base.number),
     flame: int(r.flame, 0xffffff, base.flame),
+    trail: int(r.trail, 0xffffff, base.trail),
     wing: WINGS.find((w) => w === r.wing) ?? base.wing,
     setup: SETUPS.find((s) => s === r.setup) ?? base.setup,
   };
