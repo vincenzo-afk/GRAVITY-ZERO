@@ -491,11 +491,14 @@ export interface SkyOptions {
   cover: number;
   sun: THREE.Vector3;
   night: boolean;
+  space?: [string, string];
+  /** Towers on the horizon. */
+  city?: boolean;
 }
 
 /** A full panorama: air scattering, sun glow, thin high cloud and a hazy far skyline. */
 export const skyMap = (o: SkyOptions, width: number) =>
-  keep(`sky${width}${o.zenith}${o.horizon}${o.cover}`, () => paintSky(o, width));
+  keep(`sky${width}${o.zenith}${o.horizon}${o.cover}${o.city}`, () => paintSky(o, width));
 function paintSky(o: SkyOptions, width: number): THREE.Texture {
   const height = width / 2;
   const [k, g] = canvas(width, height);
@@ -519,7 +522,7 @@ function paintSky(o: SkyOptions, width: number): THREE.Texture {
   const [zen, hor, glow, lit, shade] = [o.zenith, o.horizon, o.glow, ...o.cloud].map(rgb);
   const r = rng(41);
   const skyline = new Float32Array(width);
-  for (let x = 0; x < width;) {
+  for (let x = 0; o.city !== false && x < width;) {
     const w = 2 + Math.floor((r() * width) / 180);
     const tall = Math.max(0, sample(x / width, 0.3) - 0.34) * 0.24 * (0.35 + r());
     for (let i = 0; i < w && x < width; i++) skyline[x++] = tall;
@@ -534,6 +537,21 @@ function paintSky(o: SkyOptions, width: number): THREE.Texture {
       const dx = -Math.cos(az) * flat;
       const dz = Math.sin(az) * flat;
       const s = Math.max(0, dx * o.sun.x + up * o.sun.y + dz * o.sun.z);
+      if (o.space) {
+        // A band of cloud right round the sky, tilted, with dust lanes through it.
+        const band = Math.exp(-((up * 0.8 + dx * 0.5 + dz * 0.2) ** 2) * 9);
+        const wisp =
+          sample(az / 6.2831853, el * 0.3 + 0.5) * 0.6 + sample((az / 6.2831853) * 3, el + 0.2) * 0.4;
+        const k = band * step(0.36, 0.72, wisp);
+        let c = mix(zen, rgb(o.space[0]), k * 0.85);
+        c = mix(c, rgb(o.space[1]), k * step(0.5, 0.8, sample((az / 6.2831853) * 2 + 0.4, el * 0.7)) * 0.8);
+        c = mix(c, glow, s ** 90 * 0.5);
+        const i = (y * width + x) * 4;
+        const star = r() > 0.9992 ? 120 * r() : 0;
+        for (let j = 0; j < 3; j++) img.data[i + j] = c[j] + (r() - 0.5) * 3 + star;
+        img.data[i + 3] = 255;
+        continue;
+      }
       const h = Math.max(0, up);
       let c = mix(hor, zen, 1 - Math.exp(-h * 4.2));
       c = mix(c, glow, Math.min(1, s ** 6 * 0.32 * (1 - h * 0.5) + s ** 60 * 0.55));
@@ -673,3 +691,92 @@ export function nameTag(name: string): THREE.Sprite {
   tag.renderOrder = 21;
   return tag;
 }
+
+/** Tileable grey noise for anything that flows. Stored as plain numbers, not as a colour. */
+export const wavesMap = () =>
+  keep('waves', () => {
+    const N = 256;
+    const n = noise(N, 6, 5, 19);
+    const [k, g] = canvas(N, N);
+    const img = g.createImageData(N, N);
+    n.forEach((v, i) => {
+      const c = Math.min(255, Math.max(0, (v - 0.5) * 1.7 + 0.5) * 255);
+      img.data.set([c, c, c, 255], i * 4);
+    });
+    g.putImageData(img, 0, 0);
+    return texture(k, false);
+  });
+
+const WORLDS: Record<string, string[]> = {
+  mercury: ['#5d5650', '#8d847a', '#b3a99c'],
+  venus: ['#b8803e', '#e0b56c', '#f6e0ac'],
+  mars: ['#7d3419', '#b9562c', '#dc8a56'],
+  jupiter: ['#8f5f40', '#d8b48c', '#f3e6d0', '#b57450', '#ecd3b0'],
+  saturn: ['#b3935f', '#dcc48c', '#f2e2b8', '#c9ac72'],
+  uranus: ['#7fd0d4', '#a4e6e6', '#c4f4f0'],
+  neptune: ['#2340a8', '#3a66dc', '#6e97f2'],
+};
+/** The face of a planet, wrapped round a ball. Giants have bands, small ones have craters. */
+export const planetMap = (kind: string) =>
+  keep(`planet${kind}`, () => {
+    const [W, H] = kind === 'rings' ? [256, 4] : [512, 256];
+    const [k, g] = canvas(W, H);
+    const img = g.createImageData(W, H);
+    const N = 256;
+    const n = noise(N, 4, 6, kind.length * 31 + kind.charCodeAt(0));
+    const at = (x: number, y: number) => n[((((y | 0) % N) + N) % N) * N + ((((x | 0) % N) + N) % N)];
+    const tones = (WORLDS[kind] ?? ['#000000']).map(rgb);
+    const banded = ['jupiter', 'saturn', 'uranus', 'neptune'].includes(kind);
+    const pick = (v: number): RGB => {
+      const t = Math.min(0.9999, Math.max(0, v)) * (tones.length - 1);
+      return mix(tones[Math.floor(t)], tones[Math.floor(t) + 1] ?? tones[0], t % 1);
+    };
+    const [sea, deep, land, sand, white]: RGB[] = [
+      [22, 74, 132],
+      [10, 38, 88],
+      [58, 104, 52],
+      [150, 128, 84],
+      [240, 246, 250],
+    ];
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const v = at(x / 2, y);
+        const lat = Math.abs(y / H - 0.5) * 2;
+        let c: RGB;
+        let a = 255;
+        if (kind === 'rings') {
+          const t = x / W;
+          const gap = Math.abs(t - 0.62) < 0.035 ? 0 : 1;
+          c = mix([150, 126, 92], [236, 220, 184], at(x * 1.5, 9));
+          a = 235 * gap * step(0, 0.06, t) * step(1, 0.94, t) * (0.35 + at(x * 2.3, 40) * 0.9);
+        } else if (kind === 'earth') {
+          c = v > 0.53 ? mix(land, sand, step(0.56, 0.7, v)) : mix(deep, sea, step(0.3, 0.53, v));
+          if (lat + (v - 0.5) * 0.4 > 0.84) c = white;
+          c = mix(c, white, step(0.52, 0.7, at(x / 2 + 70, y * 2 + 30)) * 0.85);
+        } else if (banded) {
+          const wob = (v - 0.5) * (kind === 'jupiter' ? 0.16 : 0.05);
+          const f = (y / H + wob) * (kind === 'neptune' || kind === 'uranus' ? 2.2 : 7);
+          c = pick(0.5 + 0.5 * Math.sin(f * Math.PI * 2 + Math.sin(f * 5)));
+          const spot = Math.hypot((x - W * 0.3) / 34, (y - H * 0.64) / 17);
+          if (kind === 'jupiter' && spot < 1) c = mix([178, 74, 42], c, spot ** 3);
+        } else {
+          c = pick(step(0.25, 0.75, v));
+          if (kind === 'mars' && lat > 0.9) c = white;
+        }
+        img.data.set([c[0], c[1], c[2], a], (y * W + x) * 4);
+      }
+    g.putImageData(img, 0, 0);
+    if (kind === 'mercury') {
+      const r = rng(5);
+      for (let i = 0; i < 90; i++) {
+        const [x, y, s] = [r() * W, 20 + r() * (H - 40), 2 + r() ** 3 * 16];
+        g.fillStyle = 'rgba(30,26,24,.35)';
+        g.beginPath();
+        g.arc(x, y, s, 0, 7);
+        g.fill();
+        g.strokeStyle = 'rgba(230,222,210,.3)';
+        g.stroke();
+      }
+    }
+    return texture(k, true);
+  });

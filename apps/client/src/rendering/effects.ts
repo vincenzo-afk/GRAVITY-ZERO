@@ -1,7 +1,7 @@
 import type { GravityTarget } from '@gz/physics';
 import * as THREE from 'three';
 import { gpu, isMobile } from '../device';
-import { palette } from './palette';
+import { palette, type Falling } from './palette';
 import { Particles, Weather } from './particles';
 
 const v = new THREE.Vector3();
@@ -179,7 +179,7 @@ export class Effects {
   private marker: THREE.Group;
   private tether: THREE.Line;
 
-  constructor(scene: THREE.Scene, colors: number[], weather?: 'rain' | 'dust') {
+  constructor(scene: THREE.Scene, colors: number[], weather?: Falling) {
     const pal = palette();
     this.trails = new Trails(colors);
     this.group.add(this.trails.mesh);
