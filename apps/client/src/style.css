@@ -651,7 +651,7 @@ tr.me {
     margin-top: -6px;
   }
 }
-/* Touch controls */
+/* Touch controls. Each is placed by its own spot, in units of one button. */
 #touch {
   position: fixed;
   inset: 0;
@@ -660,82 +660,170 @@ tr.me {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  --key: clamp(50px, 15vmin, 72px);
+  --u: calc(clamp(50px, 15vmin, 72px) * var(--size, 1));
   --l: max(14px, env(safe-area-inset-left));
   --r: max(14px, env(safe-area-inset-right));
+  --t: max(12px, env(safe-area-inset-top));
   --b: max(14px, env(safe-area-inset-bottom));
+  /* Only so that the editor can read the edges. */
+  padding: var(--t) var(--r) var(--b) var(--l);
 }
 #touch > * {
   position: absolute;
-}
-#touch button,
-.steer {
+  translate: -50% -50%;
   pointer-events: auto;
   touch-action: none;
-  background: #0a0f15a8;
+  background: color-mix(in srgb, #0a0f15 var(--clear), transparent);
   border: 1.5px solid #ffffff3d;
+  transition:
+    scale 0.08s,
+    background-color 0.12s;
 }
 #touch button {
   border-radius: 10px;
   padding: 0;
   min-height: 0;
-  height: var(--key);
-  font-size: 17px;
+  font-size: calc(17px * var(--size) * var(--k));
 }
-#touch .left {
-  left: var(--l);
-  bottom: var(--b);
-  width: clamp(150px, 42vmin, 240px);
-  display: grid;
-  gap: 8px;
+#touch button.on {
+  scale: 0.93;
 }
-.levels {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-#touch .level-key {
-  height: 44px;
-}
-.steer {
-  height: calc(var(--key) * 1.25);
+#touch .steer {
   border-radius: 99px;
   display: grid;
   place-items: center;
 }
 .steer i {
-  width: var(--key);
-  height: var(--key);
+  height: 80%;
+  aspect-ratio: 1;
   border-radius: 50%;
   background: #e9eef2b0;
-}
-.keys-pad {
-  right: var(--r);
-  bottom: var(--b);
-  display: grid;
-  grid-template-columns: repeat(3, var(--key));
-  gap: 8px;
 }
 #touch .grav-key {
   border-color: var(--amber);
   color: var(--amber);
-  font-size: 26px;
+  font-size: calc(26px * var(--size) * var(--k));
+}
+#touch .left-key,
+#touch .right-key {
+  font-size: calc(40px * var(--size) * var(--k));
 }
 #touch .on,
 #touch .set {
   background: var(--ink);
   color: #0a0f15;
 }
-.corner {
-  right: var(--r);
-  top: max(12px, env(safe-area-inset-top));
+/* The Boost button doubles as its own gauge. */
+#touch .boost-key:not(.on) {
+  background-image: linear-gradient(0deg, #6df0d259 var(--load, 0%), transparent 0);
+  color: var(--dim);
+}
+#touch .boost-key.ready:not(.on) {
+  border-color: var(--good);
+  color: var(--ink);
+  box-shadow: 0 0 14px #6df0d280;
+}
+
+/* Arranging them */
+#touch.editing {
+  background: #06090dc0;
+}
+#touch.editing > * {
+  cursor: move;
+  outline: 1px dashed #ffffff66;
+  outline-offset: 3px;
+}
+#touch.editing > .picked {
+  outline: 2px solid var(--cyan);
+}
+#touch.editing > .off {
+  opacity: 0.35;
+}
+#menu.editor {
+  align-items: start;
+  justify-content: center;
+  padding: max(10px, env(safe-area-inset-top)) 130px 0;
+}
+.editor .bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--panel);
 }
-#touch .corner button {
-  width: 44px;
-  height: 44px;
+.editor .bar p {
+  flex-basis: 100%;
+  text-align: center;
+  color: var(--dim);
+  line-height: 1.2;
 }
+.editor .bar button {
+  min-height: 40px;
+  padding: 4px 12px;
+}
+.editor .bar input {
+  width: 110px;
+  accent-color: var(--cyan);
+}
+.editor .bar .go {
+  flex: none;
+}
+@media (orientation: portrait) {
+  #menu.editor {
+    padding: 22vh 14px 0;
+  }
+}
+
+/* Settings tabs */
+.tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: none;
+}
+.tabs button {
+  background: none;
+  color: var(--dim);
+  border-radius: 4px 4px 0 0;
+  border-bottom: 3px solid transparent;
+  white-space: nowrap;
+  padding: 8px 14px;
+}
+.tabs button:hover {
+  color: var(--ink);
+}
+.tabs button[aria-selected='true'] {
+  color: var(--ink);
+  border-color: var(--cyan);
+}
+.tab-body {
+  min-height: min(430px, 50vh);
+}
+.tab-body > .pick {
+  margin-bottom: 14px;
+}
+.slots {
+  display: flex;
+  gap: 6px;
+}
+.line .slots button {
+  min-width: 92px;
+}
+.line .empty {
+  color: #71808d;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
 .touch #hud {
   font-size: calc(clamp(11px, 3.4vmin, 15px) * var(--hud));
 }
@@ -1049,14 +1137,4 @@ tr.me {
 .home .actions button {
   white-space: nowrap;
   padding-inline: 12px;
-}
-
-/* The touch Boost button doubles as its own gauge. */
-#touch .boost-key:not(.on) {
-  background: linear-gradient(0deg, #6df0d259 var(--load, 0%), #0a0f15a8 0);
-  color: var(--dim);
-}
-#touch .boost-key.ready:not(.on) {
-  border-color: var(--good);
-  color: var(--ink);
 }

@@ -4,21 +4,19 @@ import type { Difficulty } from '@gz/physics';
 import { getTrack, MAX_SEED, randomId, seedOf, TRACK_IDS, type TrackId } from '@gz/tracks';
 import { device, gpu } from '../device';
 import { multiplayer } from '../net';
-import { portal } from '../portal';
 import {
-  ACTIONS,
   getCup,
   getRecords,
   keyName,
-  resetKeys,
   saveCup,
   saveSettings,
   settings,
+  touch,
   type Action,
-  type Quality,
 } from '../settings';
 import { goal, medal, recordsScreen } from './career';
 import { el, logo, svg } from './dom';
+import { settingsScreen } from './settings';
 
 export type Mode = 'trial' | 'cup' | 'race' | 'rush' | 'practice';
 export interface Choice {
@@ -43,6 +41,8 @@ export interface MenuHooks {
   onStart(): void;
   onTrack(): void;
   onSettings(): void;
+  /** Arrange the on-screen controls. */
+  onArrange(back: () => void): void;
   onResume(): void;
   onRestart(): void;
   onQuit(): void;
@@ -83,14 +83,12 @@ function outline(id: TrackId) {
   ) as unknown as HTMLElement;
 }
 
-const fullScreen = () =>
-  document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-
 export class Menu {
   choice: Choice = { mode: 'race', track: 'meridian', vehicle: settings.vehicle, difficulty: 'beginner' };
   /** The map on offer in the Random slot. */
   private rolled: TrackId = randomId();
-  private listening: ((e: Event) => void) | null = null;
+  /** Waiting for a key or button to bind, so the gamepad must not work the menu meanwhile. */
+  capturing = false;
 
   constructor(
     private root: HTMLElement,
@@ -432,7 +430,13 @@ export class Menu {
     return [
       item(
         'Drive',
-        'The craft accelerates by itself. Slide your left thumb to steer. Hold Brake, Drift or Boost on the right.',
+        `${touch.auto ? 'The craft accelerates by itself.' : 'Hold Gas to accelerate.'} ${
+          {
+            slide: 'Slide your thumb on the long pad to steer.',
+            buttons: 'Steer with ‹ and ›.',
+            tilt: 'Lean your phone like a steering wheel to steer.',
+          }[touch.steering]
+        } Hold Boost once its button has filled up. Everything can be moved and resized in Settings.`,
       ),
       item(
         'Shift gravity',
@@ -447,174 +451,7 @@ export class Menu {
   }
 
   settings(back: () => void) {
-    const s = settings;
-    const apply = () => {
-      saveSettings();
-      this.hooks.onSettings();
-    };
-    const range = (
-      label: string,
-      key: 'master' | 'effects' | 'music' | 'lookSensitivity' | 'shake' | 'hudScale',
-      min = 0,
-      max = 1,
-    ) =>
-      el(
-        'label',
-        { class: 'line' },
-        label,
-        el('input', {
-          type: 'range',
-          min,
-          max,
-          step: 0.05,
-          value: s[key],
-          oninput: (e: Event) => {
-            s[key] = +(e.target as HTMLInputElement).value;
-            apply();
-          },
-        }),
-      );
-    const check = (
-      label: string,
-      key: 'comfort' | 'colorblind' | 'ghost' | 'fullRes' | 'showFps' | 'bloom' | 'assist' | 'banter',
-      hint: string,
-    ) =>
-      el(
-        'label',
-        { class: 'line' },
-        el('span', {}, label, el('small', {}, hint)),
-        el('input', {
-          type: 'checkbox',
-          checked: s[key],
-          onchange: (e: Event) => {
-            s[key] = (e.target as HTMLInputElement).checked;
-            apply();
-          },
-        }),
-      );
-    const quality = el(
-      'select',
-      {
-        onchange: (e: Event) => {
-          s.quality = (e.target as HTMLSelectElement).value as Quality;
-          apply();
-        },
-      },
-      ...(['auto', 'low', 'medium', 'high'] as Quality[]).map((q) =>
-        el('option', { value: q, selected: s.quality === q }, q[0].toUpperCase() + q.slice(1)),
-      ),
-    );
-    const leave = () => {
-      this.stopListening();
-      back();
-    };
-    const keys = el('div', { class: 'keys' });
-    const draw = () =>
-      keys.replaceChildren(
-        ...ACTIONS.map((a) => {
-          const b = el(
-            'button',
-            { 'aria-label': `${a.label}: ${keyName(s.keys[a.id])}. Change`, onclick: () => listen(a.id, b) },
-            keyName(s.keys[a.id]),
-          );
-          return el('div', { class: 'line' }, a.label, b);
-        }),
-      );
-    const listen = (id: Action, b: HTMLButtonElement) => {
-      this.stopListening();
-      b.textContent = 'Press a key';
-      b.classList.add('wait');
-      const done = (code: string) => {
-        this.stopListening();
-        // Two actions never share a key: the old owner takes the key being replaced.
-        const other = ACTIONS.find((a) => a.id !== id && s.keys[a.id] === code);
-        if (other) s.keys[other.id] = s.keys[id];
-        s.keys[id] = code;
-        apply();
-        draw();
-      };
-      this.listening = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        done(e instanceof KeyboardEvent ? e.code : `Mouse${(e as MouseEvent).button}`);
-      };
-      setTimeout(() => {
-        if (!this.listening) return;
-        addEventListener('keydown', this.listening, true);
-        addEventListener('mousedown', this.listening, true);
-      });
-    };
-    draw();
-    this.show(
-      'sheet',
-      el(
-        'div',
-        { class: 'panel' },
-        el('h2', {}, 'Settings'),
-        el(
-          'div',
-          { class: 'cols' },
-          el(
-            'section',
-            {},
-            el('h3', {}, 'Picture'),
-            el('label', { class: 'line' }, 'Quality', quality),
-            range('HUD size', 'hudScale', 0.75, 1.4),
-            check('High-visibility colours', 'colorblind', 'Separates signal colours by brightness'),
-            check('Bloom', 'bloom', 'Glow around bright lights'),
-            check('Full resolution', 'fullRes', 'Every pixel, up to 4K. Needs a strong graphics card'),
-            document.fullscreenEnabled &&
-              !portal.ownFullScreen &&
-              el(
-                'div',
-                { class: 'line' },
-                'Full screen',
-                el('button', { onclick: () => void fullScreen() }, 'Switch'),
-              ),
-            check('Show frame rate', 'showFps', 'Frames a second and picture size'),
-            el('h3', {}, 'Driving'),
-            check('Fall protection', 'assist', 'Saves late shifts, short jumps and missed surfaces'),
-            check('Banter', 'banter', 'Show what other drivers say about you'),
-            el('h3', {}, 'Comfort'),
-            check('Motion comfort', 'comfort', 'Slower camera roll, no shake or speed effects'),
-            range('Camera shake', 'shake'),
-            range('Mouse camera sway', 'lookSensitivity'),
-            check('Show ghost', 'ghost', 'Your best lap, in time trial'),
-            el('h3', {}, 'Sound'),
-            range('Overall', 'master'),
-            range('Effects', 'effects'),
-            range('Music', 'music'),
-          ),
-          el(
-            'section',
-            {},
-            el('h3', {}, 'Controls'),
-            keys,
-            el(
-              'button',
-              {
-                onclick: () => {
-                  resetKeys();
-                  draw();
-                },
-              },
-              'Restore default controls',
-            ),
-          ),
-        ),
-        el(
-          'div',
-          { class: 'actions' },
-          el('button', { class: 'go', 'data-first': true, onclick: leave }, 'Back'),
-        ),
-      ),
-    );
-  }
-  private stopListening() {
-    if (!this.listening) return;
-    removeEventListener('keydown', this.listening, true);
-    removeEventListener('mousedown', this.listening, true);
-    this.listening = null;
+    settingsScreen(this, this.hooks, back);
   }
 
   /** Between two races, with nothing to press. */
