@@ -112,6 +112,7 @@ export function poolScreen(menu: Menu, net: Online, leave: () => void) {
   const room = net.room!;
   const clock = el('b', {});
   const others = room.players.length - 1;
+  const ready = (room.ready ?? []).includes(net.id);
   menu.show(
     'sheet small',
     el(
@@ -120,15 +121,40 @@ export function poolScreen(menu: Menu, net: Online, leave: () => void) {
       el('h2', {}, others ? `Found ${others} ${others > 1 ? 'players' : 'player'}` : 'Looking for players'),
       el('p', { class: 'search' }, clock),
       el('p', {}, `Next track: ${getTrack(room.track as TrackId).name}`),
+      room.online > 1 && el('p', { class: 'note' }, `${room.online} people online now.`),
       roster(net),
       el(
         'p',
         { class: 'note' },
         others
-          ? 'Computer drivers fill the empty places.'
-          : 'If nobody is online, you race computer drivers. Anyone who arrives in the first two minutes joins you.',
+          ? 'Computer drivers fill the empty places. Others can still join for three minutes after the start.'
+          : 'Start now and anyone who arrives in the first three minutes still joins you.',
       ),
-      el('div', { class: 'actions' }, el('button', { 'data-first': true, onclick: leave }, 'Cancel')),
+      worldwide &&
+        linksOut &&
+        el(
+          'button',
+          {
+            onclick: (e: Event) =>
+              void share('Race me in GRAVITY ZERO', inviteToRoom(room.code), e.currentTarget as HTMLElement),
+          },
+          'Invite a friend',
+        ),
+      el(
+        'div',
+        { class: 'actions' },
+        el(
+          'button',
+          {
+            class: 'go',
+            'data-first': !ready,
+            disabled: ready,
+            onclick: () => net.send({ t: 'ready' }),
+          },
+          ready ? 'Waiting for the others' : 'Start now',
+        ),
+        el('button', { 'data-first': ready, onclick: leave }, 'Cancel'),
+      ),
     ),
   );
   const count = () => {

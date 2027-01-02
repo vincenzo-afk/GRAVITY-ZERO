@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { canDraw, gpu, isMobile, pixelsOf } from '../device';
+import { saving } from '../power';
 import { settings, type Resolution } from '../settings';
 import { Glow, Post } from './post';
+import { Watch } from './watch';
 
 // Haze by true distance rather than depth, so scenery does not clear up toward the sides of the view.
 THREE.ShaderChunk.fog_vertex = `#ifdef USE_FOG
@@ -68,6 +70,28 @@ export class Renderer {
   private before: { avg: number; scale: number } | null = null;
   private pinned = 0;
   private patience = 4000;
+  /** Pictures a second the caller is holding to, or 0 when it follows the screen. */
+  get cap() {
+    return this.limited;
+  }
+  set cap(fps: number) {
+    if (fps === this.limited) return;
+    this.limited = fps;
+    // Times measured at the old rate say nothing about the new one.
+    this.avg = 16;
+    this.settle = this.strain = 0;
+    this.before = null;
+  }
+  private limited = 0;
+  /** Saving, and still too slow at the lowest resolution. */
+  tired = false;
+  private strain = 0;
+  /** A picture that has gone blank twice over brings this down. */
+  private ceiling: Tier = 'high';
+  private plain = false;
+  private watch = new Watch();
+  /** The picture had gone blank and something was switched off to bring it back. */
+  onMended: (again: boolean) => void = () => {};
 
   /** The graphics card gave up, most often because it ran out of memory. */
   onLost: () => void = () => {};
@@ -86,7 +110,7 @@ export class Renderer {
           // pixels are too small to need it and it would take gigabytes.
           antialias: settings.quality !== 'high' && !this.software && lines(settings.resolution) < 2160,
           stencil: false,
-          powerPreference: 'high-performance',
+          powerPreference: saving() ? 'default' : 'high-performance',
         }) ?? undefined,
     });
     this.gl.toneMapping = THREE.ACESFilmicToneMapping;
@@ -98,8 +122,14 @@ export class Renderer {
   }
 
   private resolveTier(): Tier {
-    if (settings.quality !== 'auto') return settings.quality;
-    return this.software || isMobile || this.demoted ? 'low' : 'medium';
+    const order: Tier[] = ['low', 'medium', 'high'];
+    const want =
+      settings.quality !== 'auto'
+        ? settings.quality
+        : this.software || isMobile || this.demoted
+          ? 'low'
+          : 'medium';
+    return order[Math.min(order.indexOf(want), order.indexOf(this.ceiling))];
   }
   /** True when a simpler scene is due; `settleTier` switches to it. */
   get tooSlow() {
@@ -116,7 +146,8 @@ export class Renderer {
     this.gl.shadowMap.enabled = this.tier !== 'low';
     this.scale = this.software ? 0.55 : this.tier === 'low' && !isMobile ? 0.75 : 1;
     this.avg = 16;
-    this.settle = this.calm = this.pinned = 0;
+    this.settle = this.calm = this.pinned = this.strain = 0;
+    this.tired = false;
     this.before = null;
     this.post?.dispose();
     this.post = null;
@@ -125,7 +156,8 @@ export class Renderer {
     this.resize();
   }
   resize() {
-    const cap = this.tier === 'low' ? (isMobile ? 1.5 : 1) : this.tier === 'medium' ? 1.5 : 2;
+    const full = this.tier === 'low' ? (isMobile ? 1.5 : 1) : this.tier === 'medium' ? 1.5 : 2;
+    const cap = saving() ? Math.min(full, isMobile ? 1.2 : 1) : full;
     const { resolution } = settings;
     const area = innerWidth * innerHeight;
     const want = lines(resolution);
@@ -157,7 +189,7 @@ export class Renderer {
       this.post.render(scene, camera, blur, settings.comfort ? 0 : this.warp);
     } else {
       this.gl.render(scene, camera);
-      if (settings.bloom) {
+      if (settings.bloom && !this.plain && !saving()) {
         const { x, y } = this.gl.getDrawingBufferSize(this.size);
         if (!this.glow?.matches(x, y)) {
           this.glow?.dispose();
@@ -166,7 +198,24 @@ export class Renderer {
         this.glow.render();
       }
     }
+    if (this.watching && !this.software && this.watch.blank(this.gl)) this.mend();
     this.adapt(frameMs);
+  }
+  /** Set during a race, when the craft is always in view and a picture of one colour means a fault. */
+  watching = false;
+  /** Some graphics drivers leave the picture one flat colour. Drop what most likely caused it. */
+  private mend() {
+    const again = this.plain;
+    this.plain = true;
+    this.ceiling = again ? 'low' : 'medium';
+    console.warn(`The picture went blank at ${this.tier}. Simplifying it.`);
+    // The world on screen was built for its tier, so only the camera effects can go at once.
+    if (this.tier === 'high') {
+      this.tier = 'medium';
+      this.post?.dispose();
+      this.post = null;
+    }
+    this.onMended(again);
   }
 
   private adapt(ms: number) {
@@ -189,6 +238,12 @@ export class Renderer {
       this.pinned = performance.now() + 30000;
       this.settle = 0;
       return this.resize();
+    }
+    // Thirty even pictures a second look steadier than forty uneven ones, and keep the device cooler.
+    this.strain = slow && saving() && this.scale <= this.floor * 1.05 ? this.strain + ms : 0;
+    if (this.strain > 5000) {
+      this.tired = true;
+      this.strain = 0;
     }
     if (slow && performance.now() < this.pinned) return;
     this.calm = slow ? 0 : this.calm + ms;
@@ -214,7 +269,7 @@ export class Renderer {
    * help.
    */
   private get goal() {
-    const want = settings.fps || 60;
+    const want = Math.min(settings.fps || 60, this.cap || Infinity);
     const each = 1110 / (gpu.hz ? Math.min(want, gpu.hz) : want);
     return this.software ? Math.max(26, each) : each;
   }

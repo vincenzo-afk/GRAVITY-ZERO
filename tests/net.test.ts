@@ -155,14 +155,14 @@ describe('the pool', () => {
     };
     return { lobby, enter, pass };
   };
-  it('looks for three seconds, then starts with whoever came and computer drivers', () => {
+  it('looks for twenty seconds, then starts with whoever came and computer drivers', () => {
     const { enter, pass } = setup();
     const a = enter('A');
-    pass(1000);
+    pass(14_000);
     expect(a.of('go')).toHaveLength(0);
     const b = enter('B');
     expect(b.room().code).toBe(a.room().code);
-    pass(3000);
+    pass(7000);
     const grid = b.of('go')[0].grid;
     expect(grid.filter((g) => g.owner > 0).map((g) => g.name)).toEqual(['A', 'B']);
     expect(grid).toHaveLength(6);
@@ -170,7 +170,7 @@ describe('the pool', () => {
   it('races computer drivers only if nobody is there, and lets a newcomer take the place of one', () => {
     const { lobby, enter, pass } = setup();
     const a = enter('A');
-    pass(4000);
+    pass(21_000);
     expect(a.of('go')[0].grid.filter((g) => g.owner === 0)).toHaveLength(5);
     pass(60_000);
     const b = enter('B');
@@ -185,11 +185,60 @@ describe('the pool', () => {
     lobby.tick();
     expect(b.of('state')).toHaveLength(1);
     // Too late for anyone else: they get a race of their own instead of a long wait.
-    pass(120_000);
+    pass(180_000);
     const c = enter('C');
     expect(c.room().code).not.toBe(a.room().code);
-    pass(4000);
+    pass(21_000);
     expect(c.of('go')).toHaveLength(1);
+  });
+  it('starts early only when everyone there agrees', () => {
+    const { enter, pass } = setup();
+    const a = enter('A');
+    const b = enter('B');
+    pass(1000);
+    a.hear({ t: 'ready' });
+    pass(2000);
+    expect(b.of('go')).toHaveLength(0);
+    expect(b.room()).toMatchObject({ ready: [a.id], online: 2 });
+    b.hear({ t: 'ready' });
+    pass(500);
+    expect(b.of('go')).toHaveLength(1);
+  });
+  it('gives the last to arrive a moment, and does not wait once it is full', () => {
+    const { enter, pass } = setup();
+    const a = enter('A');
+    pass(19_000);
+    enter('B');
+    pass(3000);
+    expect(a.of('go')).toHaveLength(0);
+    for (const n of 'CDEF') enter(n);
+    pass(4000);
+    expect(a.of('go')[0].grid.every((g) => g.owner > 0)).toBe(true);
+  });
+  it('prefers people who are still waiting to a race under way', () => {
+    const { enter, pass } = setup();
+    const a = enter('A');
+    enter('B');
+    pass(21_000);
+    for (const n of 'CDEF') enter(n);
+    const g = enter('G');
+    expect(g.room().code).not.toBe(a.room().code);
+    a.leave();
+    expect(enter('H').room().code).toBe(g.room().code);
+  });
+  it('takes an invited friend into the race, or the next one if that is over', () => {
+    const { lobby, enter, pass } = setup();
+    const a = enter('A');
+    pass(21_000);
+    const invited = () => {
+      const got: ToClient[] = [];
+      lobby.connect({ send: (m) => got.push(m), close: () => {} }).hear(join(a.room().code, 'B'));
+      return got;
+    };
+    expect(invited().some((m) => m.t === 'go' && m.seat !== undefined)).toBe(true);
+    pass(200_000);
+    const late = invited();
+    expect(late.some((m) => m.t === 'room' && m.room.open && m.room.code !== a.room().code)).toBe(true);
   });
   it('fills races with people before opening new ones', () => {
     const { enter, pass } = setup();
@@ -197,14 +246,14 @@ describe('the pool', () => {
     expect(new Set(six.map((p) => p.room().code)).size).toBe(1);
     const late = enter('P6');
     expect(late.room().code).not.toBe(six[0].room().code);
-    pass(4000);
+    pass(21_000);
     expect(six[0].of('go')[0].grid.every((g) => g.owner > 0)).toBe(true);
   });
   it('runs one race per match, and a new search finds people again', () => {
     const { lobby, enter, pass } = setup();
     const a = enter('A');
     const b = enter('B');
-    pass(4000);
+    pass(21_000);
     const first = a.room().code;
     a.hear({ t: 'done', i: 4, time: 80 });
     b.hear({ t: 'done', i: 5, time: 81 });
@@ -215,14 +264,14 @@ describe('the pool', () => {
     expect(a.room().code).not.toBe(first);
     expect(b.room().code).toBe(a.room().code);
     expect(lobby.size).toBe(1);
-    pass(4000);
+    pass(21_000);
     expect(b.of('go')).toHaveLength(2);
   });
   it('ends a race without those who never finish', () => {
     const { enter, pass } = setup();
     const a = enter('A');
     enter('B');
-    pass(20_000);
+    pass(21_000);
     a.hear({ t: 'start' });
     a.hear({ t: 'done', i: 4, time: 80 });
     expect(a.room().running).toBe(true);
@@ -233,7 +282,7 @@ describe('the pool', () => {
     const { enter, pass } = setup();
     const a = enter('A');
     const b = enter('B');
-    pass(20_000);
+    pass(21_000);
     for (const n of [0, 1, 99, 'rude']) a.hear({ t: 'say', i: 4, n });
     b.hear({ t: 'say', i: 4, n: 2 });
     expect(b.of('say')).toEqual([{ t: 'say', i: 4, n: 0 }]);

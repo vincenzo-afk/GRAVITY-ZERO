@@ -59,13 +59,17 @@ export const REFLECT = /* glsl */ `
     return vec4(0.0);
   }`;
 
+/** Black in place of a pixel that is not a number, which would otherwise spread from each picture to the next. */
+export const SOUND = 'vec3 sound(vec3 c){ return dot(abs(c),vec3(1.))<1e5?c:vec3(0.); }';
+
 /** Copies the picture at half size and puts distance in alpha. */
 export const COPY = `
   #include <packing>
   uniform sampler2D src, depth; uniform vec2 range; varying vec2 u;
+  ${SOUND}
   void main(){
     float z=-perspectiveDepthToViewZ(texture2D(depth,u).r,range.x,range.y);
-    gl_FragColor=vec4(min(texture2D(src,u).rgb,vec3(16.)),min(z,60000.));
+    gl_FragColor=vec4(min(sound(texture2D(src,u).rgb),vec3(16.)),min(z,60000.));
   }`;
 
 const VIEW = `
@@ -73,6 +77,7 @@ const VIEW = `
   vec3 at(vec2 p, float l){ float z=textureLod(copy,p,l).a; return vec3((p*2.-1.)/lens*z,-z); }`;
 /** Gathers light, and how much is blocked, from what stands within a few metres on screen. */
 export const GATHER = `${VIEW}
+  ${SOUND}
   void main(){
     vec3 p=at(u,0.);
     if(-p.z>400.){ gl_FragColor=vec4(0.,0.,0.,1.); return; }
@@ -94,7 +99,7 @@ export const GATHER = `${VIEW}
       float w=max(0.,dot(n,v)/sqrt(d2+1e-4)-.1)/(1.+d2*.16)*(k*2.);
       light+=textureLod(copy,q,2.).rgb*w; shut+=w;
     }
-    gl_FragColor=vec4(min(light*(3.1416*1.3/14.),vec3(3.)),1.-min(.7,shut*(1.5/14.)));
+    gl_FragColor=vec4(min(sound(light)*(3.1416*1.3/14.),vec3(3.)),shut<1e5?1.-min(.7,shut*(1.5/14.)):1.);
   }`;
 /** Smooths the gathered light without spreading it over edges. */
 export const SMOOTH = `${VIEW}

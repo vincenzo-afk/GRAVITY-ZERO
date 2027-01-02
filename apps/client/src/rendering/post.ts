@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { settings } from '../settings';
-import { COPY, GATHER, screen, SMOOTH } from './screen';
+import { COPY, GATHER, screen, SMOOTH, SOUND } from './screen';
 
 const QUAD = 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }';
 
@@ -13,8 +13,9 @@ const BLUR = `uniform sampler2D src; uniform vec2 dir; varying vec2 u;
     gl_FragColor=vec4(c,1.);
   }`;
 const BRIGHT = `uniform sampler2D src; uniform vec2 dir; varying vec2 u;
+  ${SOUND}
   void main(){
-    vec3 c=(texture2D(src,u+dir).rgb+texture2D(src,u-dir).rgb+texture2D(src,u+vec2(dir.x,-dir.y)).rgb+texture2D(src,u+vec2(-dir.x,dir.y)).rgb)*.25;
+    vec3 c=sound((texture2D(src,u+dir).rgb+texture2D(src,u-dir).rgb+texture2D(src,u+vec2(dir.x,-dir.y)).rgb+texture2D(src,u+vec2(-dir.x,dir.y)).rgb)*.25);
     float l=dot(c,vec3(.2126,.7152,.0722));
     gl_FragColor=vec4(min(c,vec3(12.))*smoothstep(.92,1.4,l),1.);
   }`;

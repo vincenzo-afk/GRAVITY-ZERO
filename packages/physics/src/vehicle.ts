@@ -92,6 +92,11 @@ export class VehicleController {
   private pull = new Vector3();
   private expected = new Vector3();
   private scrapeCooldown = 0;
+  /** Seconds spent pressed against the wall that the route goes on to. */
+  private lean = 0;
+  /** Seconds spent going nowhere under power, and then how long it still slides round what is in the way. */
+  private blocked = 0;
+  private slip = 0;
   private previousSurface = -1;
 
   constructor(
@@ -250,7 +255,11 @@ export class VehicleController {
 
     this.findGround();
     this.updateTargets(input);
-    if (input.assist) this.saveFromFall();
+    if (input.assist) {
+      this.leanIntoWall(input, dt);
+      this.slipRound(input, dt);
+      this.saveFromFall();
+    }
     this.updateGravity(input, dt);
     if (input.assist && !this.grounded && !this.shifting) this.carryOverGap(dt);
     if (this.grounded) this.readZones(dt);
@@ -335,6 +344,40 @@ export class VehicleController {
     // Opposite surfaces can be reached by rolling either way; roll toward the aim.
     this.rollAxis.copy(this.fwd).multiplyScalar(roll);
     this.events.push({ type: 'shift' });
+  }
+
+  /** Steering into the wall the signs point at is a wish to be on it, not a crash. Costs no energy. */
+  private leanIntoWall(input: VehicleInput, dt: number) {
+    const side = this.lat > 0 ? 1 : -1;
+    const note =
+      this.grounded && Math.abs(this.lat) > this.track.surfaces[this.surface].width / 2 - 1.6
+        ? this.track.shifts.find(
+            (n) =>
+              n.fromSurface === this.surface &&
+              n.kind === (side > 0 ? 'right' : 'left') &&
+              this.s > n.from + 3 &&
+              this.s < n.to,
+          )
+        : undefined;
+    const pushing =
+      input.steer * side > 0.2 || (input.throttle > 0 && this.fwd.dot(best.frame.r) * side > 0.5);
+    this.lean = note && pushing ? this.lean + dt : 0;
+    if (!note || this.lean < ASSIST.lean) return;
+    this.lean = 0;
+    this.beginShift(note.toSurface, side);
+  }
+
+  /** Pinned head-on against a barrier, slide out on the side with more room. */
+  private slipRound(input: VehicleInput, dt: number) {
+    this.slip -= dt;
+    this.blocked = this.grounded && input.throttle > 0.3 && this.speed < 3 ? this.blocked + dt : 0;
+    if (this.blocked < ASSIST.blocked && this.slip <= 0) return;
+    const o = this.track.obstacles.find((x) => x.surface === this.surface && Math.abs(x.s - this.s) < 9);
+    if (!o || !this.grounded) return;
+    if (this.slip <= 0) this.slip = 0.8;
+    const out = Math.abs(o.lat) > 0.5 ? -Math.sign(o.lat) : this.lat < o.lat ? -1 : 1;
+    const { r } = best.frame;
+    this.vel.addScaledVector(r, out * 8 - this.vel.dot(r));
   }
 
   /** Shift at the last moment, or reach for whatever can still be landed on. Costs no energy. */
@@ -548,10 +591,10 @@ export class VehicleController {
     this.lat = limit * side;
     const out = this.vel.dot(r) * side;
     if (out > 0) this.vel.addScaledVector(r, -out * side * (1 + HANDLING.railRestitution));
+    // Nudge the nose along the edge so contact is a glance, not a trap.
+    if (this.fwd.dot(r) * side > 0) this.fwd.addScaledVector(r, -this.fwd.dot(r) * 6 * dt).normalize();
     if (open) return;
     this.vel.multiplyScalar(Math.exp(-HANDLING.railDrag * dt));
-    // Nudge the nose along the rail so contact is a glance, not a trap.
-    if (this.fwd.dot(r) * side > 0) this.fwd.addScaledVector(r, -this.fwd.dot(r) * 6 * dt).normalize();
     if (this.scrapeCooldown <= 0 && this.speed > 8) {
       this.events.push({ type: 'scrape' });
       this.scrapeCooldown = 0.12;

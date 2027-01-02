@@ -6,9 +6,13 @@ export const MAX_PLAYERS = 6;
 /** Seconds between the host's start and the lights, for everyone to load. */
 export const LEAD = 6;
 /** Matchmaking: how long it looks for other players, in ms, before computer drivers fill the empty places. */
-export const POOL_WAIT = 3_000;
+export const POOL_WAIT = 20_000;
+/** Whoever arrives at the last moment still gets this long to see who is there. */
+const LAST_CALL = 5_000;
+/** A full race has nobody left to wait for. */
+const FULL_WAIT = 3_000;
 /** Until this long after the lights, a newcomer takes over a computer driver's craft and races people at once. */
-export const DROP_IN = 120_000;
+export const DROP_IN = 180_000;
 /** A pool race ends this long after its first player is home, and in any case after the limit. */
 const STRAGGLERS = 40_000;
 const LIMIT = 360_000;
@@ -41,6 +45,10 @@ export interface RoomInfo {
   open: boolean;
   /** Server time when matchmaking ends and the race starts, or 0. */
   next: number;
+  /** Players in matchmaking who would rather start now. */
+  ready: number[];
+  /** Everybody connected to this server. */
+  online: number;
 }
 /** Where craft are: each one's place on the grid and its numbers. */
 export type Moves = [number, number[]][];
@@ -61,6 +69,8 @@ export type ToServer =
   | { t: 'me'; name: string; vehicle: string; style: CraftStyle }
   | { t: 'pick'; track: string; difficulty: Level; bots: boolean }
   | { t: 'start' }
+  /** In matchmaking: start as soon as everyone here agrees. */
+  | { t: 'ready' }
   /** Back in the lobby, so no longer simulating the race. */
   | { t: 'back' }
   /** Ready to take over the seat that was offered. */
@@ -143,9 +153,11 @@ class Room {
   /** When a pool race is called off for those still on the track. */
   ends = 0;
   spoke = new Map<number, number>();
+  ready = new Set<number>();
   constructor(
     readonly code: string,
     readonly open: boolean,
+    private crowd: () => number,
   ) {}
   get host() {
     return this.members[0]?.id ?? 0;
@@ -162,6 +174,7 @@ class Room {
   }
   show() {
     const { code, host, pilot, track, difficulty, bots, running, open, next } = this;
+    const ready = [...this.ready];
     const players = this.members.map(({ id, name, vehicle, style }, i, all) => ({
       id,
       name: numbered(name, all.slice(0, i).filter((o) => o.name === name).length),
@@ -170,7 +183,20 @@ class Room {
     }));
     this.tell({
       t: 'room',
-      room: { code, host, pilot, players, track, difficulty, bots, running, open, next },
+      room: {
+        code,
+        host,
+        pilot,
+        players,
+        track,
+        difficulty,
+        bots,
+        running,
+        open,
+        next,
+        ready,
+        online: this.crowd(),
+      },
     });
   }
   /** Sends everyone here to the grid. */
@@ -218,6 +244,12 @@ export class Lobby {
     private random: () => number = Math.random,
   ) {}
 
+  /** Everybody in a room. */
+  private get people() {
+    let n = 0;
+    for (const r of this.rooms.values()) n += r.members.length;
+    return n;
+  }
   get size() {
     return this.rooms.size;
   }
@@ -254,7 +286,7 @@ export class Lobby {
       const pick = Math.floor(this.random() * (POOL_TRACKS.length + 2));
       r.track = POOL_TRACKS[pick] ?? `random-${Math.floor(this.random() * 100000)}`;
       r.show();
-    } else if (now >= r.next) r.start(now);
+    } else if (now >= r.next || r.members.every((m) => r.ready.has(m.id))) r.start(now);
   }
   /** A computer driver's craft that a newcomer could still take over in a race under way, or -1. */
   private spare(r: Room) {
@@ -263,20 +295,19 @@ export class Lobby {
     return r.grid.findIndex((g, i) => g.owner === 0 && !taken.has(i) && !r.done.has(i));
   }
   /**
-   * Where people are: the busiest matched room that a newcomer can race in right away, about to start or just
-   * begun. Only if there is none does a new search begin.
+   * Where people are: the busiest room still looking for players, or else the busiest race that began not long ago.
+   * Only if there is neither does a new search begin.
    */
   private pool(): Room | null {
     let best: Room | null = null;
+    const worth = (r: Room | null) => (r ? r.members.length + (r.at ? 0 : MAX_PLAYERS) : 0);
     for (const r of this.rooms.values())
-      if (
-        r.open &&
-        r.members.length < MAX_PLAYERS &&
-        r.members.length > (best?.members.length ?? 0) &&
-        (!r.at || this.spare(r) >= 0)
-      )
-        best = r;
+      if (this.admits(r) && r.open && r.members.length < MAX_PLAYERS && worth(r) > worth(best)) best = r;
     return best ?? this.fresh(true);
+  }
+  /** Whether someone who comes in now will race, and not just look on. */
+  private admits(r: Room) {
+    return !r.open || !r.at || this.spare(r) >= 0;
   }
   /** Lets a newcomer into a race that has only just begun, in place of a computer driver. */
   private dropIn(r: Room, id: number, link: Link) {
@@ -290,7 +321,7 @@ export class Lobby {
     for (;;) {
       const code = Array.from({ length: 4 }, () => CODE[Math.floor(this.random() * CODE.length)]).join('');
       if (this.rooms.has(code)) continue;
-      const room = new Room(code, open);
+      const room = new Room(code, open, () => this.people);
       this.rooms.set(code, room);
       return room;
     }
@@ -316,6 +347,7 @@ export class Lobby {
       room = null;
       r.members = r.members.filter((m) => m.id !== id);
       r.seats.delete(id);
+      r.ready.delete(id);
       if (!r.members.length) return void this.rooms.delete(r.code);
       r.grid.forEach((g, i) => {
         if (g.owner !== id) return;
@@ -337,7 +369,10 @@ export class Lobby {
           if (room && m.pool === true && room.open) leave();
           if (room) return;
           const code = typeof m.room === 'string' ? m.room.trim().toUpperCase() : '';
-          const r = m.pool === true ? this.pool() : code ? (this.rooms.get(code) ?? null) : this.fresh();
+          const asked = this.rooms.get(code);
+          // An invitation into a matched race that is full or nearly over leads to the next one.
+          const late = !!asked?.open && (asked.members.length >= MAX_PLAYERS || !this.admits(asked));
+          const r = m.pool === true || late ? this.pool() : code ? (asked ?? null) : this.fresh();
           if (!r)
             return link.send({
               t: 'error',
@@ -346,6 +381,13 @@ export class Lobby {
           if (r.members.length >= MAX_PLAYERS) return link.send({ t: 'error', text: 'That race is full.' });
           room = r;
           r.members.push({ id, link, ...about(m) });
+          if (r.open && r.next) {
+            const now = this.now();
+            r.next =
+              r.members.length === MAX_PLAYERS
+                ? Math.min(r.next, now + FULL_WAIT)
+                : Math.max(r.next, now + LAST_CALL);
+          }
           link.send({ t: 'welcome', id, links: this.links() });
           r.show();
           return this.dropIn(r, id, link);
@@ -368,6 +410,10 @@ export class Lobby {
               return;
             return room.start(this.now());
           }
+          case 'ready':
+            if (!room.open || room.at || room.ready.has(id)) return;
+            room.ready.add(id);
+            return room.show();
           case 'take': {
             const i = room.seats.get(id);
             if (i === undefined || !room.grid[i] || room.grid[i].owner !== 0 || room.done.has(i)) return;

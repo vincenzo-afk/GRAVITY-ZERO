@@ -20,6 +20,7 @@ import type { ChaseCamera } from './camera/chase';
 import { Craft } from './entities/craft';
 import { Fleet, LIVERY_SLOTS } from './entities/fleet';
 import { Effects } from './rendering/effects';
+import { saving } from './power';
 import { palette, themeFor } from './rendering/palette';
 import { liveries, nameTag } from './rendering/textures';
 import { worldFor, type World } from './rendering/world';
@@ -99,6 +100,8 @@ export class Session {
   private asked = false;
   private banter: Banter;
   private counted = 99;
+  /** When the HUD was last brought up to date. */
+  private told = 0;
   private endAt = Infinity;
   private outcome: Outcome | null = null;
   private live = document.getElementById('live')!;
@@ -339,7 +342,14 @@ export class Session {
       // A rival right in front of the lens would hide the road.
       const close = r !== this.me && o.p.distanceToSquared(this.chase.camera.position) < 30;
       c.root.visible = !r.gone && !close;
-      if (this.tags[i]) this.tags[i].position.copy(o.p).addScaledVector(r.car.up, 2.6);
+      const tag = this.tags[i];
+      if (tag) {
+        tag.position.copy(o.p).addScaledVector(r.car.up, 2.6);
+        // Right behind you, a name would hang in front of the lens.
+        const away = tag.position.distanceTo(this.chase.camera.position);
+        tag.material.opacity = Math.min(1, Math.max(0, (away - 4) / 5));
+        tag.visible = !r.gone && away > 4;
+      }
       const near = o.p.distanceToSquared(this.chase.camera.position) < 6400;
       if (near && !r.gone) {
         if (thrust === 1 && this.sim.time - (this.burned[i] ?? -9) > 0.8) {
@@ -386,6 +396,10 @@ export class Session {
       this.hud.countdown(t < 0 ? (n <= 3 ? String(n) : '') : t < 0.8 ? 'Go' : '');
       if (n !== this.counted && n <= 3 && n >= 0) this.audio.count(n === 0);
       this.counted = n;
+      // Nobody can read faster than thirty times a second, and every change makes the browser lay out text.
+      const clock = performance.now();
+      if (saving() && clock - this.told < 30) return;
+      this.told = clock;
       this.hud.update({
         sim: this.sim,
         me: this.me,
