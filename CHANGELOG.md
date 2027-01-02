@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.5.0, 2 January 2027
+
+### New
+
+- Play online waits twenty seconds for people to arrive, and starts sooner if everyone there presses Start now. It shows
+  how many people are online, and has a link that brings a friend into the same race
+- You can join a race in its first three minutes, up from two. People who are still waiting are matched first
+- Battery setting. Automatic saves on phones and on unplugged laptops: up to 60 FPS, a softer picture and no bloom, and an
+  even 30 FPS on devices that cannot keep up. Menus draw 30 pictures a second everywhere
+
+### Fixed
+
+- Steering into the wall that the signs point at left the craft pinned against it. Now it shifts onto the wall
+- Driving straight into a barrier left the craft stuck. Now it slides round
+- If the picture turns into one flat colour during a race, the game notices and switches off the effects that can cause it
+- The name of a player right behind you no longer hangs in front of the camera
+
 ## 1.4.0, 2 January 2027
 
 ### New
