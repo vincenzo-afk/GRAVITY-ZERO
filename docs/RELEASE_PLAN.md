@@ -14,9 +14,9 @@
 
 ## Multiplayer on game portals
 
-Portals only host files, so players there need a race server elsewhere. `server/cloud` is one for Cloudflare. Builds
-for portals use the address in `VITE_RACE_SERVER`, and every site then shares one pool of players. Without it they leave
-out multiplayer and the one award that depends on it, and store texts must not mention it.
+Portals only host files, so players there need a race server elsewhere: `server/cloud`, on Cloudflare. Builds for portals
+use its address, which is set in `apps/client/src/net.ts`, and every site then shares one pool of players. Build with an
+empty `VITE_RACE_SERVER` to leave multiplayer out, along with the award that depends on it.
 
 ## Builds
 

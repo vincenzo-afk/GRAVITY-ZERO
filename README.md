@@ -32,7 +32,7 @@ Enjoying it? A star on GitHub helps other players find the game.
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Browser**              | [Open the game](https://vincenzo-afk.github.io/GRAVITY-ZERO/). Your browser can install it as an app, and it then starts without a connection                                           |
 | **Android 8.1 or later** | Download `gravity-zero.apk` from the [latest release](https://github.com/vincenzo-afk/GRAVITY-ZERO/releases/latest) and open it. Android asks you to allow apps from your browser first |
-| **Your own computer**    | [Run it from the source](#run-it). This is the version with multiplayer                                                                                                                 |
+| **Your own computer**    | [Run it from the source](#run-it). Races stay on your own network                                                                                                                       |
 
 Game sites are next: [docs/PUBLISHED.md](docs/PUBLISHED.md) lists where the game is out.
 
@@ -133,21 +133,17 @@ pnpm dev          # then open the address it prints
 
 ## Play with others
 
-Run `pnpm play` and give the "On your network" address to people on the same Wi-Fi, on computers or phones. Everyone
-picks **Play online**. The game looks for players for three seconds and then starts. Whoever is there races together, and
-computer drivers fill only the empty places. Arrive in the first two minutes of a race and you take over one of their craft.
-For friends only, pick **Private race** and share its code.
+Pick **Play online** on any site or in the Android app. The game looks for players for three seconds and then starts.
+Whoever is there races together, and computer drivers fill only the empty places. Arrive in the first two minutes of a race
+and you take over one of their craft. For friends only, pick **Private race** and share its code.
 
-Windows may ask to let Node.js through the firewall the first time; others can only connect if you allow it. To play
-over the internet, run the same server (`pnpm build`, then `pnpm tsx server/main.ts`) on a host that supports
-WebSockets. One running server is one pool.
+Without the internet, run `pnpm play` and give the "On your network" address to people on the same Wi-Fi. That computer is
+then a pool of its own. Windows may ask to let Node.js through the firewall the first time; others can only connect if you
+allow it.
 
-Websites that only host files need a race server elsewhere. `server/cloud` holds one for Cloudflare's free plan:
-
-1. `pnpm deploy:races` puts it online and prints its address
-2. Build with that address in `VITE_RACE_SERVER`, such as `wss://gravity-zero-races.example.workers.dev/race`
-
-Builds for game sites leave out multiplayer unless that is set.
+The websites share one race server, `server/cloud`, on Cloudflare. To run your own, `pnpm deploy:races` puts it online and
+prints its address. Build with that in `VITE_RACE_SERVER`, such as `wss://gravity-zero-races.example.workers.dev/race`.
+Your site must be listed in `server/origins.ts`.
 
 Hold a phone sideways. Add `?touch` to
 try the touch controls on a computer.

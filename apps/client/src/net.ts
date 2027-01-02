@@ -10,8 +10,13 @@ export interface Start {
   seat?: number;
 }
 
-/** Game portals and GitHub Pages only host files, so builds for them use the race server at this address, if set. */
-const HOSTED = (import.meta.env.VITE_RACE_SERVER as string | undefined) ?? '';
+/**
+ * Game portals and GitHub Pages only host files, so builds for them use the race server in `server/cloud`. Set
+ * VITE_RACE_SERVER to use another, or to nothing to leave multiplayer out.
+ */
+const HOSTED =
+  (import.meta.env.VITE_RACE_SERVER as string | undefined) ??
+  'wss://gravity-zero-races.agentcove.workers.dev/race';
 const filesOnly = ['portal', 'crazygames', 'site'].includes(import.meta.env.MODE);
 export const multiplayer = !filesOnly || !!HOSTED;
 /** Players can be anywhere, not only on this network. */
