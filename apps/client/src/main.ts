@@ -55,7 +55,7 @@ import { loading } from './ui/loading';
 import { el } from './ui/dom';
 import { Menu, type ResultAction } from './ui/menu';
 import { MenuPad } from './ui/pad';
-import { joinScreen, lobbyScreen, poolScreen, trackOf } from './ui/online';
+import { joinScreen, lobbyScreen, poolScreen, searchScreen, trackOf } from './ui/online';
 import { goalList, nextStage, stagesScreen } from './ui/stages';
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
@@ -233,7 +233,7 @@ async function boot() {
     if (race)
       return [
         [
-          { label: 'Back to the lobby', go: lobby },
+          net?.room?.open ? { label: 'Next race', go: search } : { label: 'Back to the lobby', go: lobby },
           { ...leave, label: 'Leave' },
         ],
       ];
@@ -437,6 +437,7 @@ async function boot() {
         () => open(true),
         () => menu.main(),
       ),
+    onPlayOnline: () => search(),
     onOnline: () => join(''),
     onQuit: () => quit(),
     onArrange: (back) => arrange(menu, input.touch, back),
@@ -460,15 +461,18 @@ async function boot() {
   /** Show the room, with its track running behind it. */
   const lobby = () => {
     if (!net?.room) return;
-    const fresh = state !== 'menu' || race !== null || menu.choice.track !== trackOf(net);
+    // Matchmaking is over in seconds, too short to build its track behind the menu.
+    const matching = net.room.open;
+    const fresh = state !== 'menu' || race !== null || (!matching && menu.choice.track !== trackOf(net));
     state = 'menu';
     over = false;
     input.enabled = false;
     redraw = null;
-    menu.choice.track = trackOf(net);
+    if (!matching) menu.choice.track = trackOf(net);
     if (fresh) open(true);
     audio.suspend(false);
-    (net.room.open ? poolScreen : lobbyScreen)(
+    if (matching) return poolScreen(menu, net, () => quit());
+    lobbyScreen(
       menu,
       net,
       () => {
@@ -494,50 +498,73 @@ async function boot() {
   };
   /** In the garage: news from the room must not close it. */
   let tuning = false;
+  const connect = (room: string, pool: boolean) => {
+    net?.leave();
+    const link = (net = new Online({
+      t: 'join',
+      room,
+      pool,
+      name: settings.name,
+      vehicle: settings.vehicle,
+      style: settings.style,
+    }));
+    tuning = false;
+    link.onRoom = () => state === 'menu' && !tuning && lobby();
+    link.onGo = (start) => {
+      tuning = false;
+      race = start;
+      const people = start.grid.filter((g) => g.owner > 0 && g.owner !== link.id).length;
+      void play().then(() => {
+        if (!pool || state !== 'run') return;
+        session.announce(
+          people
+            ? `Racing ${people} ${people > 1 ? 'people' : 'person'}`
+            : 'Nobody else online. Racing computer drivers.',
+        );
+      });
+    };
+    link.onEnd = (why) => {
+      if (net !== link) return;
+      net = null;
+      loads++;
+      loading.hide();
+      const playing = state !== 'menu' || race;
+      state = 'menu';
+      over = false;
+      input.enabled = false;
+      // No server to play on, such as without a connection: computer drivers it is.
+      if (pool && !link.id) {
+        menu.choice.mode = 'race';
+        menu.useRandom();
+        return void play().then(() => session.announce('Could not connect. Racing computer drivers.'));
+      }
+      if (playing) open(true);
+      join('', why);
+    };
+  };
+  /** Matchmaking: a few seconds to find other players, then a race whoever is there. */
+  const search = () => {
+    const racing = race !== null;
+    if (racing) {
+      net?.leave();
+      net = null;
+      state = 'menu';
+      over = false;
+      input.enabled = false;
+      open(true);
+    }
+    cup = null;
+    stage = null;
+    searchScreen(menu, () => quit());
+    connect('', true);
+  };
   const join = (code: string, problem = '') =>
     joinScreen(
       menu,
       code,
       problem,
-      (room, pool = false) => {
-        net?.leave();
-        const link = (net = new Online({
-          t: 'join',
-          room,
-          pool,
-          name: settings.name,
-          vehicle: settings.vehicle,
-          style: settings.style,
-        }));
-        tuning = false;
-        link.onRoom = () => state === 'menu' && !tuning && lobby();
-        link.onGo = (start) => {
-          tuning = false;
-          race = start;
-          void play();
-        };
-        link.onEnd = (why) => {
-          if (net !== link) return;
-          net = null;
-          loads++;
-          loading.hide();
-          const playing = state !== 'menu' || race;
-          state = 'menu';
-          over = false;
-          input.enabled = false;
-          // No server to play on, such as when the game is only a set of files: computer drivers it is.
-          if (pool && !link.id) {
-            menu.choice.mode = 'race';
-            menu.useRandom();
-            return void play().then(() => session.announce('Nobody to connect to. Racing computer drivers.'));
-          }
-          if (playing) open(true);
-          join('', why);
-        };
-      },
-      () => {
-        menu.main();
-      },
+      (room, pool = false) => (pool ? search() : connect(room, false)),
+      () => menu.main(),
     );
   input.onPause = () => pause();
   input.onSay = (n = Math.floor(Math.random() * PLAYER_SAYINGS)) => {

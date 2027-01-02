@@ -11,7 +11,7 @@ import {
 import type { Difficulty } from '@gz/physics';
 import { getTrack, MAX_SEED, randomId, seedOf, TRACK_IDS, type TrackId } from '@gz/tracks';
 import { gpu } from '../device';
-import { multiplayer } from '../net';
+import { multiplayer, worldwide } from '../net';
 import { backdrop } from '../rendering/palette';
 import { getCup, getRecords, saveCup, saveSettings, settings, stars } from '../settings';
 import { inviteTo, linksOut, REPO, share } from '../share';
@@ -38,7 +38,9 @@ export function homeScreen(menu: Menu, hooks: MenuHooks) {
       el(
         'nav',
         { class: 'modes' },
-        item('Race', text.race, () => setupScreen(menu, hooks, 'race'), true),
+        multiplayer &&
+          item('Play online', 'Race whoever is playing right now.', () => hooks.onPlayOnline(), true),
+        item('Race', text.race, () => setupScreen(menu, hooks, 'race'), !multiplayer),
         item(
           'Stages',
           `${ALL_STAGES.length} challenges. ${totalStars(stars)} of ${ALL_STAGES.length * 3} stars won.`,
@@ -50,7 +52,12 @@ export function homeScreen(menu: Menu, hooks: MenuHooks) {
         mode('trial', 'Time trial'),
         mode('rush', 'Checkpoint'),
         mode('practice', 'Practice'),
-        multiplayer && item('Multiplayer', 'Race people on your network.', () => hooks.onOnline()),
+        multiplayer &&
+          item(
+            'Private race',
+            worldwide ? 'Race your friends with a code.' : 'Race people on your network with a code.',
+            () => hooks.onOnline(),
+          ),
       ),
       el(
         'div',

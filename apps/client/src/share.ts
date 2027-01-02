@@ -13,6 +13,9 @@ export const linksOut = !['portal', 'crazygames'].includes(import.meta.env.MODE)
 export const inviteTo = (track: string, lap?: number) =>
   challengeLink(SITE, { track, lap, by: settings.name });
 
+/** A link into a private race. */
+export const inviteToRoom = (code: string) => `${SITE}?room=${code}`;
+
 /** Hands a link to the phone's share sheet, or copies it and says so on the button. */
 export async function share(text: string, url: string, button: HTMLElement) {
   if (device.touch && 'share' in navigator) {

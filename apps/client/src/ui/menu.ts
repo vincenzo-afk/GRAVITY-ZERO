@@ -42,6 +42,8 @@ export interface MenuHooks {
   onRestart(): void;
   onQuit(): void;
   onGarage(): void;
+  /** Look for other players and race them. */
+  onPlayOnline(): void;
   onOnline(): void;
   click(): void;
 }
