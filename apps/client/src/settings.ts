@@ -1,6 +1,7 @@
 import { defaultStyle, sanitizeStyle, VEHICLES, type CraftStyle } from '@gz/config';
 import { readCareer, type Cup, type GhostLap } from '@gz/game-core';
 import { seedOf, type TrackId } from '@gz/tracks';
+import { defaultTouch, sanitizeTouch } from './input/layout';
 import { portal } from './portal';
 
 export type Action =
@@ -38,6 +39,30 @@ export const ACTIONS: { id: Action; label: string; key: string }[] = [
   { id: 'pause', label: 'Pause', key: 'Escape' },
 ];
 
+/** What each gamepad button does. Sticks always steer and aim. */
+export type PadAction = Exclude<Action, 'left' | 'right'> | 'taunt';
+export const PAD_ACTIONS: { id: PadAction; label: string; button: number }[] = [
+  { id: 'accelerate', label: 'Accelerate', button: 7 },
+  { id: 'brake', label: 'Brake / reverse', button: 6 },
+  { id: 'shift', label: 'Shift gravity to aim', button: 0 },
+  { id: 'shiftUp', label: 'Shift to ceiling', button: -1 },
+  { id: 'shiftLeft', label: 'Shift to left wall', button: -1 },
+  { id: 'shiftRight', label: 'Shift to right wall', button: -1 },
+  { id: 'low', label: 'Low gravity', button: 4 },
+  { id: 'high', label: 'High gravity', button: 5 },
+  { id: 'boost', label: 'Boost', button: 1 },
+  { id: 'drift', label: 'Drift', button: 2 },
+  { id: 'reset', label: 'Cancel shift', button: 3 },
+  { id: 'respawn', label: 'Respawn', button: 8 },
+  { id: 'pause', label: 'Pause', button: 9 },
+  { id: 'taunt', label: 'Taunt', button: 12 },
+];
+const PAD_NAMES =
+  'A / ✕,B / ○,X / □,Y / △,Left bumper,Right bumper,Left trigger,Right trigger,View,Menu,Left stick press,Right stick press,Pad up,Pad down,Pad left,Pad right,Guide'.split(
+    ',',
+  );
+export const padName = (n: number) => (n < 0 ? 'Not set' : (PAD_NAMES[n] ?? `Button ${n + 1}`));
+
 export type Quality = 'auto' | 'low' | 'medium' | 'high';
 export interface Settings {
   quality: Quality;
@@ -63,6 +88,13 @@ export interface Settings {
   /** Shown to other players. */
   name: string;
   keys: Record<Action, string>;
+  /** A second key for the same action, or nothing. */
+  spare: Partial<Record<Action, string>>;
+  /** Low and high gravity stay on until pressed again. */
+  stickyLevel: boolean;
+  pad: Record<PadAction, number>;
+  padDead: number;
+  padSteer: number;
 }
 
 const defaults = (): Settings => ({
@@ -85,6 +117,11 @@ const defaults = (): Settings => ({
   style: defaultStyle(),
   name: '',
   keys: Object.fromEntries(ACTIONS.map((a) => [a.id, a.key])) as Record<Action, string>,
+  spare: {},
+  stickyLevel: false,
+  pad: Object.fromEntries(PAD_ACTIONS.map((a) => [a.id, a.button])) as Record<PadAction, number>,
+  padDead: 0.15,
+  padSteer: 1,
 });
 
 // Storage can be blocked or full; the game must still run without it.
@@ -115,13 +152,66 @@ function write(key: string, value: unknown) {
 
 const saved = read<Partial<Settings>>('gz.settings');
 const base = defaults();
-export const settings: Settings = { ...base, ...saved, keys: { ...base.keys, ...saved?.keys } };
+export const settings: Settings = {
+  ...base,
+  ...saved,
+  keys: { ...base.keys, ...saved?.keys },
+  spare: { ...saved?.spare },
+  pad: { ...base.pad, ...saved?.pad },
+};
 settings.style = sanitizeStyle(settings.style);
 if (!VEHICLES.some((v) => v.id === settings.vehicle)) settings.vehicle = base.vehicle;
 export const saveSettings = () => write('gz.settings', settings);
-export function resetKeys() {
-  settings.keys = defaults().keys;
+
+/** Ready-made key sets. Picking one clears the second keys. */
+export function useKeys(set: 'wasd' | 'arrows') {
+  const { keys } = defaults();
+  if (set === 'arrows')
+    Object.assign(keys, {
+      accelerate: 'ArrowUp',
+      brake: 'ArrowDown',
+      left: 'ArrowLeft',
+      right: 'ArrowRight',
+      shiftUp: 'KeyW',
+      shiftLeft: 'KeyA',
+      shiftRight: 'KeyD',
+    });
+  settings.keys = keys;
+  settings.spare = {};
   saveSettings();
+}
+/** Two actions never share a key: the old owner takes the key being replaced. */
+export function bindKey(id: Action, slot: 'keys' | 'spare', code: string) {
+  const was = settings[slot][id];
+  for (const s of ['keys', 'spare'] as const)
+    for (const a of ACTIONS) {
+      if (settings[s][a.id] !== code || (a.id === id && s === slot)) continue;
+      if (s === 'keys' && was) settings.keys[a.id] = was;
+      else if (s === 'keys') return false;
+      else delete settings.spare[a.id];
+    }
+  settings[slot][id] = code;
+  saveSettings();
+  return true;
+}
+export function bindPad(id: PadAction, button: number) {
+  for (const a of PAD_ACTIONS)
+    if (a.id !== id && settings.pad[a.id] === button) settings.pad[a.id] = settings.pad[id];
+  settings.pad[id] = button;
+  saveSettings();
+}
+export function resetPad() {
+  const { pad, padDead, padSteer } = defaults();
+  Object.assign(settings, { pad, padDead, padSteer });
+  saveSettings();
+}
+
+/** On-screen controls have settings of their own, saved apart from the keyboard's. */
+export const touch = sanitizeTouch(read('gz.touch'));
+export const saveTouch = () => write('gz.touch', touch);
+export function resetTouch() {
+  Object.assign(touch, defaultTouch());
+  saveTouch();
 }
 
 export interface Records {

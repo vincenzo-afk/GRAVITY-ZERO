@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### New
+
+- Touch controls have settings of their own, apart from the keyboard's: steer by sliding, with buttons or by tilting the
+  phone, set sensitivity, size, opacity and vibration, and choose between automatic and manual acceleration
+- Move, resize or hide every on-screen button, or swap hands, with one layout for every screen size
+- Keyboard: a second key for every action, a ready-made arrow-key set, and gravity strength that can stay on
+- Gamepad: every button can be changed, with steering sensitivity and stick dead zone
+- Settings are sorted into pages
+
 ### Changed
 
 - The boost has to load before it fires, about eight seconds from empty, and then burns in one go while you hold the

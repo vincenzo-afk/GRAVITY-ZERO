@@ -35,6 +35,7 @@ import {
   saveCup,
   settings,
 } from './settings';
+import { arrange } from './ui/arrange';
 import { cupScreen } from './ui/career';
 import { garage } from './ui/garage';
 import { loading } from './ui/loading';
@@ -179,6 +180,7 @@ async function boot() {
   /** Each load cancels the one before it. */
   let loads = 0;
   const play = async () => {
+    input.touch.startTilt();
     if (!demo) void fillScreen();
     audio.unlock();
     audio.suspend(false);
@@ -278,7 +280,10 @@ async function boot() {
       ),
     onOnline: () => join(''),
     onQuit: () => quit(),
+    onArrange: (back) => arrange(menu, input.touch, back),
     onSettings: () => {
+      input.touch.apply();
+      input.touch.startTilt();
       audio.applyVolume();
       renderer.applyQuality();
       hudRoot.style.setProperty('--hud', String(settings.hudScale));
@@ -445,7 +450,7 @@ async function boot() {
   const fps = document.getElementById('fps')!;
   const pad = new MenuPad(menuRoot);
   const frame = (now: number) => {
-    if (input.enabled || state === 'load') pad.reset();
+    if (input.enabled || state === 'load' || menu.capturing) pad.reset();
     else pad.poll(now);
     const ms = Math.max(0, now - last);
     last = now;

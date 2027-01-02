@@ -1,10 +1,12 @@
 import { emptyInput, sanitizeInput, type VehicleInput } from '@gz/game-core';
 import { device, isMobile } from '../device';
-import { settings, type Action } from '../settings';
+import { settings, type Action, type PadAction } from '../settings';
 import { TouchPad } from './touch';
 
-const DEAD = 0.15;
-const stick = (v = 0) => (Math.abs(v) < DEAD ? 0 : (v - Math.sign(v) * DEAD) / (1 - DEAD));
+const stick = (v = 0) => {
+  const dead = settings.padDead;
+  return Math.abs(v) < dead ? 0 : (v - Math.sign(v) * dead) / (1 - dead);
+};
 
 /** Keyboard, mouse, touch and gamepad folded into one VehicleInput per tick. */
 export class InputManager {
@@ -25,6 +27,8 @@ export class InputManager {
   private edges = new Set<Action>();
   private padButtons: boolean[] = [];
   private padAim = false;
+  /** Gravity strength left on, where the player prefers a press to holding the key. */
+  private stuck: VehicleInput['level'] = 'normal';
   readonly touch: TouchPad;
 
   constructor(canvas: HTMLElement, touchRoot: HTMLElement) {
@@ -76,22 +80,28 @@ export class InputManager {
     }
     this.down.add(code);
     const digit = /^Digit([1-9])$/.exec(code);
-    if (digit && !Object.values(settings.keys).includes(code)) this.onSay(+digit[1] - 1);
-    for (const [action, key] of Object.entries(settings.keys) as [Action, string][]) {
-      if (key !== code) continue;
+    if (digit && !this.bound(code)) this.onSay(+digit[1] - 1);
+    for (const action of Object.keys(settings.keys) as Action[]) {
+      if (settings.keys[action] !== code && settings.spare[action] !== code) continue;
       e.preventDefault();
+      if (action === 'low' || action === 'high') this.stuck = this.stuck === action ? 'normal' : action;
       this.act(action);
     }
+  }
+  private bound(code: string) {
+    return Object.values(settings.keys).includes(code) || Object.values(settings.spare).includes(code);
   }
 
   clear() {
     this.touch.clear();
     this.down.clear();
     this.edges.clear();
+    this.stuck = 'normal';
   }
 
   private held(a: Action) {
-    return this.down.has(settings.keys[a]);
+    const spare = settings.spare[a];
+    return this.down.has(settings.keys[a]) || (!!spare && this.down.has(spare));
   }
 
   /** Edge-triggered actions are consumed, so call this once per simulation tick. */
@@ -103,6 +113,7 @@ export class InputManager {
     i.boost = this.held('boost');
     i.drift = this.held('drift');
     i.level = this.held('low') ? 'low' : this.held('high') ? 'high' : 'normal';
+    if (settings.stickyLevel) i.level = this.stuck;
     i.respawn = this.edges.has('respawn');
     i.resetTarget = this.edges.has('reset');
     i.shift = this.edges.has('shift');
@@ -110,7 +121,7 @@ export class InputManager {
       const t = this.touch;
       i.steer += t.steer;
       i.brake = t.held.has('brake') ? 1 : i.brake;
-      i.throttle = i.brake ? i.throttle : 1;
+      if (t.gas && !i.brake) i.throttle = 1;
       i.boost ||= t.held.has('boost');
       i.drift ||= t.held.has('drift');
       if (t.level !== 'normal') i.level = t.level;
@@ -138,19 +149,22 @@ export class InputManager {
     const p = navigator.getGamepads?.().find((g) => g?.connected && g.mapping === 'standard');
     if (!p) return;
     const b = p.buttons.map((x) => x.pressed);
-    const hit = (n: number) => b[n] && !this.padButtons[n];
-    i.steer += stick(p.axes[0]);
-    i.throttle = Math.max(i.throttle, p.buttons[7]?.value ?? 0);
-    i.brake = Math.max(i.brake, p.buttons[6]?.value ?? 0);
-    i.shift ||= hit(0);
-    i.boost ||= b[1];
-    i.drift ||= b[2];
-    i.resetTarget ||= hit(3);
-    if (b[4]) i.level = 'low';
-    if (b[5]) i.level = 'high';
-    i.respawn ||= hit(8);
-    if (hit(9)) this.onPause();
-    if (hit(12)) this.onSay();
+    const on = (a: PadAction) => !!b[settings.pad[a]];
+    const hit = (a: PadAction) => on(a) && !this.padButtons[settings.pad[a]];
+    const value = (a: PadAction) => p.buttons[settings.pad[a]]?.value ?? 0;
+    i.steer += Math.max(-1, Math.min(1, stick(p.axes[0]) * settings.padSteer));
+    i.throttle = Math.max(i.throttle, value('accelerate'));
+    i.brake = Math.max(i.brake, value('brake'));
+    i.shift ||= hit('shift');
+    i.boost ||= on('boost');
+    i.drift ||= on('drift');
+    i.resetTarget ||= hit('reset');
+    if (on('low')) i.level = 'low';
+    if (on('high')) i.level = 'high';
+    i.respawn ||= hit('respawn');
+    for (const a of ['shiftUp', 'shiftLeft', 'shiftRight'] as const) if (hit(a)) this.edges.add(a);
+    if (hit('pause')) this.onPause();
+    if (hit('taunt')) this.onSay();
     const ax = stick(p.axes[2]);
     const ay = -stick(p.axes[3]);
     if (ax || ay) this.padAim = true;
