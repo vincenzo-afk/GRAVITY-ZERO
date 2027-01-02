@@ -3,7 +3,7 @@ import { dice, type Dice } from './dice';
 import type { ShiftKind, Track } from './geometry';
 
 /** Stretches of road that the long courses are put together from. */
-const piece = {
+export const piece = {
   shift: (b: TrackBuilder, d: Dice, kind: ShiftKind) =>
     b.straight(d.range(24, 44)).shift(kind, 140).straight(28),
   jump: (b: TrackBuilder, d: Dice) =>
