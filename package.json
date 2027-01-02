@@ -16,6 +16,7 @@
     "package:crazygames": "pnpm build:crazygames && tsx tools/zip.ts release/crazygames release/gravity-zero-crazygames.zip",
     "play": "pnpm build && tsx server/main.ts",
     "phone": "pnpm play",
+    "deploy:races": "pnpm dlx wrangler@4 deploy --config server/cloud/wrangler.jsonc",
     "falls": "tsx tools/falls.ts",
     "preview": "pnpm --filter @gz/client preview",
     "test": "vitest run",
