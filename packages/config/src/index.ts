@@ -208,6 +208,10 @@ export const ASSIST = {
   lastChance: 0.8,
   /** Airborne with nothing underneath for this long before reaching for a surface. */
   rescueAfter: 0.12,
+  /** Shift after pressing against the next wall for this long, s. */
+  lean: 0.25,
+  /** Under power but not moving for this long before sliding round a barrier, s. */
+  blocked: 1,
   /** Slowest crossing of a gap, m/s. */
   gapSpeed: 34,
 };
