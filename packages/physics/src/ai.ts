@@ -141,7 +141,9 @@ export class AiDriver {
       const reach = o.half[0] + 3;
       if (this.dodge || Math.abs(want - at) < reach) {
         let side = this.dodge;
-        if (!side || o.sweep) side = Math.abs(at) > 0.4 ? -Math.sign(at) : side || (car.lat >= at ? 1 : -1);
+        // Stay with a side once chosen, unless the barrier is swinging over to close it.
+        if (!side || (o.sweep && at * side > 1.4))
+          side = Math.abs(at) > 0.4 ? -Math.sign(at) : car.lat >= at ? 1 : -1;
         this.dodge = side;
         dodging = true;
         want = at + side * reach;
