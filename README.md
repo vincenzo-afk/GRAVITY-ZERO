@@ -9,6 +9,7 @@
 
 [![CI](https://github.com/vincenzo-afk/GRAVITY-ZERO/actions/workflows/ci.yml/badge.svg)](https://github.com/vincenzo-afk/GRAVITY-ZERO/actions/workflows/ci.yml)
 [![Web version](https://github.com/vincenzo-afk/GRAVITY-ZERO/actions/workflows/pages.yml/badge.svg)](https://github.com/vincenzo-afk/GRAVITY-ZERO/actions/workflows/pages.yml)
+[![Stars](https://img.shields.io/github/stars/vincenzo-afk/GRAVITY-ZERO?logo=github)](https://github.com/vincenzo-afk/GRAVITY-ZERO/stargazers)
 [![Release](https://img.shields.io/github/v/release/vincenzo-afk/GRAVITY-ZERO)](https://github.com/vincenzo-afk/GRAVITY-ZERO/releases/latest)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)
@@ -21,6 +22,8 @@
 Gravity is one of your controls. The road ends, another runs along the wall beside you, and one key makes that wall the
 floor. Shift in time and you keep all your speed. Shift late and you fall.
 
+Enjoying it? A star on GitHub helps other players find the game.
+
 ## Play
 
 | Where                    | How                                                                                                                                                                                     |
@@ -31,25 +34,28 @@ floor. Shift in time and you keep all your speed. Shift late and you fall.
 
 Game sites are next: [docs/PUBLISHED.md](docs/PUBLISHED.md) lists where the game is out.
 
-| ![Racing beside a rival above the city](store-assets/itch.io/screenshot-1.jpg) | ![Side by side at night](store-assets/itch.io/screenshot-2.jpg) |
-| ------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| ![Shifting to the ceiling](store-assets/itch.io/screenshot-3.jpg)              | ![The garage](store-assets/itch.io/screenshot-6.jpg)            |
+| ![Grand Tour, among the planets](store-assets/itch.io/screenshot-1.jpg) | ![Caldera, across the lava](store-assets/itch.io/screenshot-2.jpg) |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| ![Thunderloop, a roller coaster](store-assets/itch.io/screenshot-3.jpg) | ![Neon Grid](store-assets/itch.io/screenshot-4.jpg)                |
+| ![Tidewater Loop, over the sea](store-assets/itch.io/screenshot-5.jpg)  | ![Choosing a track](store-assets/itch.io/screenshot-6.jpg)         |
 
 ## What is in the game
 
-- **Modes:** race against five AI drivers, the four-race Zero Cup, time trial with a ghost of your best lap, checkpoint run, practice.
-- **Tracks:** Meridian Line (learner), Helix Foundry (racer), Null Cathedral (expert).
-- **Random maps:** endless generated courses with their own weather. Each has a number, so you can share it.
+- **Modes:** race against five AI drivers, thirty stages, the four-race Zero Cup, time trial with a ghost of your best lap, checkpoint run, practice.
+- **Tracks:** fourteen, each in a place of its own. See [the list](#the-tracks).
+- **Race length:** full races last five minutes or more, and a sprint is three laps.
+- **Stages:** six chapters with three stars to win on every stage. Stars open the next chapter.
+- **Random maps:** endless generated courses in any of those places. Each has a number, so you can share it.
+- **Challenges:** send a friend a link with your best lap in it. They open it in a browser and try to beat you. It needs no server.
 - **Multiplayer:** a shared pool and private races for up to six, with ready-made taunts on keys 1 to 6.
 - **Career:** medals for lap times, records, totals and twelve awards, kept in the browser.
 - **Craft:** Kestrel, Anvil, Wisp, Mantis, Comet and Bulwark, which differ in speed, grip and gravity transition.
-- **Garage:** paint, second colour, pattern, number, exhaust, wing and a grip or speed setup.
+- **Garage:** any two colours, twelve patterns, number, exhaust, ribbon of light, wing and a grip or speed setup.
 - **Effects:** rings of light on shifts, boosts and gates, landing blasts, sparks, flames, spray, rain, dust and confetti, and
   bloom at every quality.
 - **Fall protection:** saves late shifts and short jumps. Turn it off in Settings.
 - **Feel:** engine lag, slipstream, suspension, weight transfer, and a camera with its own inertia.
-- **Places:** a city at golden hour, a foundry district in blown dust, and a moonlit night, each with its own sky,
-  streets, street lamps and sponsor boards.
+- **Places:** seas, planets, volcanoes, canyons, ice and caverns, each with its own sky, scenery and weather.
 - **Look:** physically based materials, sun shadows and sky reflections on medium and high quality. Every texture
   and normal map is painted in code. Without a graphics card the game drops to a simpler low tier.
 - **Sky and shadows:** volumetric clouds lit by the sun or moon, and tower shadows across the course at every quality.
@@ -59,6 +65,25 @@ Game sites are next: [docs/PUBLISHED.md](docs/PUBLISHED.md) lists where the game
 - **Smoothness:** resolution follows the frame rate, and lighting is simplified on phones and on computers without a
   graphics card.
 - **Options:** remappable controls, touch, gamepad, motion comfort, high-visibility colours, HUD size, quality tiers.
+
+## The tracks
+
+| Track          | Level   | Where it runs                                               |
+| -------------- | ------- | ----------------------------------------------------------- |
+| Meridian Line  | Learner | A city at golden hour                                       |
+| Tidewater Loop | Learner | Open water between green islands                            |
+| Grand Tour     | Learner | Through the solar system, past every planet                 |
+| Neon Grid      | Learner | An eighties sunset over a grid of light                     |
+| Thunderloop    | Racer   | A roller coaster: full loops, drops, balloons and fireworks |
+| Caldera        | Racer   | Across a lava field between erupting volcanoes              |
+| Helix Foundry  | Racer   | A foundry district in blown dust                            |
+| Low Orbit      | Racer   | Round a space station, with the Earth behind it             |
+| Vertigo Isles  | Racer   | Islands that float above the clouds                         |
+| Tempest Reach  | Racer   | A stormy sea with lightning, rigs and wind turbines         |
+| Ember Canyon   | Expert  | Red rock and blown sand                                     |
+| Null Cathedral | Expert  | A moonlit city                                              |
+| Aurora Vault   | Expert  | Ice and snow under the northern lights                      |
+| Crystal Deep   | Expert  | A cavern of glowing crystals                                |
 
 ## Controls
 
@@ -72,7 +97,10 @@ Game sites are next: [docs/PUBLISHED.md](docs/PUBLISHED.md) lists where the game
 | Cancel a shift, back to the last gate  | R, Backspace                       | Y, Back                 |
 | Taunt, pause                           | 1 to 6, Esc                        | Up on the pad, Start    |
 
-Every key can be changed in Settings. On a phone, hold it sideways and use the buttons on screen.
+The boost takes about eight seconds to load and fires only when it is full. Drifting loads it faster.
+
+Keyboard, gamepad and touch each have a page of their own in Settings, and every key and button can be changed. On a
+phone, hold it sideways. You can steer by sliding, with buttons or by tilting, and move or resize every button.
 
 ## Run it
 
@@ -124,7 +152,7 @@ and multiplayer (phase 4) are done. Not started: online leaderboards, a server t
 | -------------------- | -------------------------------------------------------------- |
 | `packages/config`    | Every tuning value                                             |
 | `packages/game-core` | Inputs, energy, laps and checkpoints, ghosts. No rendering     |
-| `packages/tracks`    | Track builder, the three courses, geometry queries             |
+| `packages/tracks`    | Track builder, the courses, geometry queries                   |
 | `packages/physics`   | Rapier world, vehicle and gravity controller, AI. No rendering |
 | `server`             | Serves the built game and its multiplayer races                |
 | `android`            | The Android app around the game                                |
