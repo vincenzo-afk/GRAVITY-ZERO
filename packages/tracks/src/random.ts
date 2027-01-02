@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { TrackBuilder } from './builder';
+import { dice, type Dice } from './dice';
 import type { ShiftKind, Track } from './geometry';
 import { measureTrack } from './measure';
 
@@ -29,36 +30,7 @@ const LAST = [
 ];
 export const MAX_SEED = 99999;
 
-/** Small, fast and identical everywhere (mulberry32). */
-function dice(seed: number) {
-  let a = seed >>> 0;
-  const next = () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  return {
-    next,
-    range: (lo: number, hi: number) => lo + next() * (hi - lo),
-    chance: (p: number) => next() < p,
-    pick: <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)],
-  };
-}
-type Dice = ReturnType<typeof dice>;
-
 const side = new Vector3();
-
-/** Bend the route by compass heading, whatever surface it is on. Positive turns right. */
-function corner(b: TrackBuilder, degrees: number, radius: number) {
-  const { f, u } = b.cursor;
-  if (Math.abs(u.y) > 0.7) b.turn(degrees * Math.sign(u.y), radius);
-  else {
-    // On a wall the surface itself curls, so steering left or right becomes pitch.
-    side.set(-f.z, 0, f.x);
-    b.pitch(degrees * (u.dot(side) >= 0 ? 1 : -1), Math.max(95, radius));
-  }
-}
 
 type Feature = 'shift' | 'jump' | 'hill' | 'chicane' | 'corkscrew' | 'barrier' | 'boost' | 'charge';
 
@@ -80,9 +52,9 @@ function lay(b: TrackBuilder, kind: Feature, d: Dice) {
     }
     case 'chicane': {
       const a = d.range(18, 30) * (d.chance(0.5) ? 1 : -1);
-      corner(b, a, 115);
+      b.corner(a, 115);
       b.straight(24);
-      corner(b, -a, 115);
+      b.corner(-a, 115);
       b.straight(20);
       break;
     }
@@ -129,7 +101,7 @@ function attempt(seed: number, d: Dice, name: string): Track | null {
   for (let c = corners; c > 0; c--) {
     const a = c === 1 ? left : (left / c) * d.range(0.8, 1.2);
     left -= a;
-    corner(b, a * way, d.range(tight, tight + 22));
+    b.corner(a * way, d.range(tight, tight + 22));
     b.checkpoint().straight(d.range(20, 40));
     if (shifts > 0 && (d.chance(0.8) || shifts >= c)) {
       lay(b, 'shift', d);
