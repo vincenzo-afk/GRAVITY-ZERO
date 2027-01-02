@@ -1,4 +1,4 @@
-import { GRAVITY } from '@gz/config';
+import { GRAVITY, HANDLING } from '@gz/config';
 import { formatTime, loopDelta, ordinal } from '@gz/game-core';
 import type { RaceSim, Racer } from '@gz/physics';
 import { makeProjection, sampleMain, type Track } from '@gz/tracks';
@@ -70,7 +70,8 @@ export class Hud {
   private place = 0;
   private lit = -1;
   private wasHot = false;
-  private hotAt = -9;
+  private boostBox: HTMLElement;
+  private boostText: Text;
   private mapTick = 0;
   private course = el('canvas', { width: 220, height: 220 });
 
@@ -116,6 +117,8 @@ export class Hud {
       this.aim,
     );
     this.boost = mk('boost-fill');
+    this.boostBox = el('div', { class: 'boost' }, this.boost);
+    this.boostText = new Text(el('small'));
     this.map = el('canvas', { class: 'map', width: 220, height: 220 });
     this.callBox = el('div', { class: 'call' }, this.t.call.node, this.t.sub.node);
     root.replaceChildren(
@@ -144,8 +147,8 @@ export class Hud {
         'div',
         { class: 'br' },
         el('div', { class: 'spd' }, this.t.speed.node, el('span', {}, 'km/h')),
-        el('div', { class: 'boost' }, this.boost),
-        el('small', {}, 'Boost'),
+        this.boostBox,
+        this.boostText.node,
       ),
     );
     root.style.setProperty('--hud', String(settings.hudScale));
@@ -220,6 +223,15 @@ export class Hud {
     this.flashUntil = performance.now() + seconds * 1000;
   }
 
+  /** The boost was asked for before it had loaded. */
+  refuseBoost() {
+    play(
+      this.boostBox,
+      [0, -5, 5, -3, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+      260,
+    );
+  }
+
   /** Something a driver said. Three lines at most, each for a few seconds. */
   said(name: string, text: string, colour: number) {
     const row = el(
@@ -242,11 +254,20 @@ export class Hud {
     if (car.boosting !== this.wasHot) {
       this.wasHot = car.boosting;
       this.boost.classList.toggle('hot', car.boosting);
-      // An empty tank flickers on and off while the key is held, so only a fresh start counts.
-      if (car.boosting && Math.abs(sim.time - this.hotAt) > 0.8)
-        play(t.speed.node, [{ color: '#fff3c4', textShadow: '0 0 .35em #ffb340' }, {}], 700);
+      if (car.boosting) play(t.speed.node, [{ color: '#fff3c4', textShadow: '0 0 .35em #ffb340' }, {}], 700);
     }
-    if (car.boosting) this.hotAt = sim.time;
+    const ready = car.boostTank >= 1;
+    this.boostBox.classList.toggle('ready', ready);
+    const wait = (1 - car.boostTank) / HANDLING.boostRecharge;
+    this.boostText.set(
+      car.boosting
+        ? 'Boosting'
+        : ready
+          ? device.touch
+            ? 'Boost ready'
+            : `Boost ready: ${keyName(settings.keys.boost)}`
+          : `Boost in ${Math.ceil(wait)} s`,
+    );
 
     const laps = me.progress.laps;
     const time = Math.max(0, me.progress.finished ? me.progress.finishTime : sim.time);

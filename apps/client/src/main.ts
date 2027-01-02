@@ -454,6 +454,7 @@ async function boot() {
       const read = () => {
         if (state !== 'run') return emptyInput();
         const i = over ? emptyInput() : demo ? demo.think(session.sim, session.me) : input.sample();
+        input.touch.setBoost(session.me.car.boostTank);
         i.assist = settings.assist;
         return i;
       };
