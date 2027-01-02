@@ -1,3 +1,12 @@
+import { RACE } from '@gz/config';
+
+export type RaceLength = 'full' | 'sprint';
+/** Enough laps to keep even the fastest driver busy for five minutes, or just a few. */
+export const lapsFor = (trackLength: number, length: RaceLength) =>
+  length === 'sprint'
+    ? RACE.laps
+    : Math.max(RACE.laps, Math.ceil((RACE.fullTime * RACE.fastest) / trackLength));
+
 export interface RaceTrackInfo {
   length: number;
   /** Distances along the route. The first is the start/finish line. */

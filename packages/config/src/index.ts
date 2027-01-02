@@ -214,6 +214,9 @@ export const ASSIST = {
 
 export const RACE = {
   laps: 3,
+  /** A full race lasts at least this long, s, for a driver who averages `fastest`, m/s. */
+  fullTime: 300,
+  fastest: 86,
   countdown: 3.2,
   respawnHold: 1.5,
   /** Airborne time over nothing before the recovery system steps in. */
