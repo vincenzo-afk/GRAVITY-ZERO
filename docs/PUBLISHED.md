@@ -1,12 +1,12 @@
 # Where the game is published
 
-Updated 1 January 2027.
+Updated 2 January 2027.
 
 | Platform     | Status                                                        | Link                                                           |
 | ------------ | ------------------------------------------------------------- | -------------------------------------------------------------- |
 | GitHub Pages | Live                                                          | <https://vincenzo-afk.github.io/GRAVITY-ZERO/>                 |
 | Android app  | Attached to the release                                       | <https://github.com/vincenzo-afk/GRAVITY-ZERO/releases/latest> |
-| itch.io      | Draft page started, waiting for email confirmation            |                                                                |
+| itch.io      | Live, version 1.3.0                                           | <https://vincenzo-afk.itch.io/gravity-zero>                    |
 | Game Jolt    | Not uploaded yet, waiting for sign-in                         |                                                                |
 | Newgrounds   | Skipped: its rules ask people not to share AI-generated games |                                                                |
 | Y8           | Not submitted yet, waiting for sign-in                        |                                                                |
