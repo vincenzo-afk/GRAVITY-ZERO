@@ -1,21 +1,10 @@
-import { VEHICLES } from '@gz/config';
-import { CUP_RACES, formatTime, medalFor } from '@gz/game-core';
+import type { Challenge, Stage } from '@gz/game-core';
 import type { Difficulty } from '@gz/physics';
-import { getTrack, MAX_SEED, randomId, seedOf, TRACK_IDS, type TrackId } from '@gz/tracks';
-import { device, gpu } from '../device';
-import { multiplayer } from '../net';
-import {
-  getCup,
-  getRecords,
-  keyName,
-  saveCup,
-  saveSettings,
-  settings,
-  touch,
-  type Action,
-} from '../settings';
-import { goal, medal, recordsScreen } from './career';
+import { getTrack, randomId, type TrackId } from '@gz/tracks';
+import { device } from '../device';
+import { keyName, settings, touch, type Action } from '../settings';
 import { el, logo, svg } from './dom';
+import { homeScreen } from './home';
 import { settingsScreen } from './settings';
 
 export type Mode = 'trial' | 'cup' | 'race' | 'rush' | 'practice';
@@ -24,13 +13,18 @@ export interface Choice {
   track: TrackId;
   vehicle: string;
   difficulty: Difficulty;
+  /** Three, unless it says otherwise. */
+  laps?: number;
+  stage?: Stage;
+  /** Somebody's lap to beat here. */
+  beat?: Challenge;
 }
 export const MODES: { id: Mode; name: string; text: string }[] = [
-  { id: 'race', name: 'Race', text: 'Three laps against five rivals.' },
+  { id: 'race', name: 'Race', text: 'Against five rivals, for five minutes or three laps.' },
   {
     id: 'cup',
     name: 'Zero Cup',
-    text: 'Four races on four tracks, ending on a map nobody has seen. Points decide it.',
+    text: 'Four races for points. The last is on a map nobody has seen.',
   },
   { id: 'trial', name: 'Time trial', text: 'Three laps alone with the ghost of your best.' },
   { id: 'rush', name: 'Checkpoint', text: 'Every gate buys time. Each lap buys less.' },
@@ -39,6 +33,7 @@ export const MODES: { id: Mode; name: string; text: string }[] = [
 
 export interface MenuHooks {
   onStart(): void;
+  onStages(): void;
   onTrack(): void;
   onSettings(): void;
   /** Arrange the on-screen controls. */
@@ -57,7 +52,12 @@ export interface ResultRow {
   me: boolean;
 }
 
-function outline(id: TrackId) {
+export interface ResultAction {
+  label: string;
+  go: (button: HTMLElement) => void;
+}
+
+export function outline(id: TrackId) {
   const t = getTrack(id);
   const pts = t.main.filter((_, i) => i % 4 === 0);
   const xs = pts.map((p) => p.p.x),
@@ -86,7 +86,7 @@ function outline(id: TrackId) {
 export class Menu {
   choice: Choice = { mode: 'race', track: 'meridian', vehicle: settings.vehicle, difficulty: 'beginner' };
   /** The map on offer in the Random slot. */
-  private rolled: TrackId = randomId();
+  rolled: TrackId = randomId();
   /** Waiting for a key or button to bind, so the gamepad must not work the menu meanwhile. */
   capturing = false;
 
@@ -113,7 +113,7 @@ export class Menu {
   radios<T extends string>(
     name: string,
     legend: string,
-    items: { id: T; body: Node[] }[],
+    items: { id: T; body: Node[]; style?: string }[],
     value: T,
     set: (v: T) => void,
     cls = '',
@@ -130,7 +130,7 @@ export class Menu {
           checked: i.id === value,
           onchange: () => set(i.id),
         });
-        return el('label', {}, input, el('span', { class: 'opt' }, ...i.body));
+        return el('label', {}, input, el('span', { class: 'opt', style: i.style }, ...i.body));
       }),
     );
   }
@@ -157,185 +157,15 @@ export class Menu {
   }
 
   main() {
-    const c = this.choice;
-    const cup = getCup();
-    const restart = el(
-      'button',
-      {
-        onclick: () => {
-          saveCup(null);
-          this.main();
-        },
-      },
-      'Start the cup over',
-    );
-    const note = el('p', { class: 'note' });
-    const roller = this.roller();
-    const tracks = this.radios(
-      'track',
-      'Track',
-      [...TRACK_IDS, this.rolled].map((id) => {
-        const t = getTrack(id);
-        const r = getRecords(id);
-        return {
-          id,
-          body: [
-            outline(id),
-            el(
-              'span',
-              {},
-              el('b', {}, t.name),
-              el(
-                'small',
-                {},
-                `${t.difficulty}, ${(t.length / 1000).toFixed(1)} km${seedOf(id) === null ? '' : `, random map ${seedOf(id)}`}`,
-              ),
-              el('small', {}, r.lap ? `Best lap ${formatTime(r.lap)}. ${goal(id, r.lap)}` : t.blurb),
-            ),
-            ...(medalFor(t.length, r.lap) ? [medal(medalFor(t.length, r.lap))] : []),
-          ],
-        };
-      }),
-      c.track,
-      (v) => {
-        c.track = v;
-        this.hooks.onTrack();
-      },
-      'tracks',
-    );
-    const go = el('button', { class: 'go', 'data-first': true, onclick: () => this.hooks.onStart() });
-    const refresh = () => {
-      const m = MODES.find((x) => x.id === c.mode)!;
-      go.textContent = {
-        race: 'Start race',
-        cup: cup ? `Continue cup, race ${cup.done + 1} of ${CUP_RACES}` : 'Start the cup',
-        trial: 'Start time trial',
-        rush: 'Start checkpoint run',
-        practice: 'Start practice',
-      }[c.mode];
-      note.textContent = m.text;
-      rivals.hidden = c.mode !== 'race' && c.mode !== 'cup';
-      tracks.hidden = roller.hidden = c.mode === 'cup';
-      restart.hidden = c.mode !== 'cup' || !cup;
-    };
-    const rivals = this.radios<Difficulty>(
-      'diff',
-      'Rivals',
-      [
-        { id: 'beginner', body: ['Cautious'].map((t) => el('b', {}, t)) },
-        { id: 'intermediate', body: [el('b', {}, 'Quick')] },
-        { id: 'advanced', body: [el('b', {}, 'Ruthless')] },
-      ],
-      c.difficulty,
-      (v) => (c.difficulty = v),
-      'row',
-    );
-    const stat = (label: string, v: number) =>
-      el('span', { class: 'stat' }, label, el('i', { style: `--v:${v.toFixed(2)}` }));
-    this.show(
-      'home',
-      el(
-        'div',
-        { class: 'panel' },
-        logo('h1'),
-        this.radios(
-          'mode',
-          'Mode',
-          MODES.map((m) => ({ id: m.id, body: [el('b', {}, m.name)] })),
-          c.mode,
-          (v) => {
-            c.mode = v;
-            refresh();
-          },
-          'row',
-        ),
-        note,
-        tracks,
-        roller,
-        restart,
-        this.radios(
-          'craft',
-          'Craft',
-          VEHICLES.map((v) => ({
-            id: v.id,
-            body: [
-              el('b', {}, v.name),
-              el('small', {}, v.tagline),
-              stat('Speed', (v.maxSpeed - 62) / 16),
-              stat('Handling', (v.grip - 4.4) / 3.2),
-              stat('Gravity', (v.gravityTransition - 0.6) / 0.75),
-            ],
-          })),
-          c.vehicle,
-          (v) => {
-            c.vehicle = settings.vehicle = v;
-            saveSettings();
-            this.hooks.onTrack();
-          },
-          'craft',
-        ),
-        rivals,
-        el(
-          'div',
-          { class: 'actions' },
-          gpu.software &&
-            settings.fullRes &&
-            el(
-              'p',
-              { class: 'slow' },
-              'Full resolution is on. This PC draws without its graphics card, so the game runs at less than half speed.',
-              el(
-                'button',
-                {
-                  onclick: () => {
-                    settings.fullRes = false;
-                    saveSettings();
-                    this.hooks.onSettings();
-                    this.main();
-                  },
-                },
-                'Run faster',
-              ),
-            ),
-          go,
-          multiplayer && el('button', { onclick: () => this.hooks.onOnline() }, 'Multiplayer'),
-          el('button', { onclick: () => this.hooks.onGarage() }, 'Garage'),
-          el('button', { onclick: () => recordsScreen(this, () => this.main()) }, 'Records'),
-          el('button', { onclick: () => this.help(() => this.main()) }, 'How to drive'),
-          el('button', { onclick: () => this.settings(() => this.main()) }, 'Settings'),
-        ),
-      ),
-    );
-    refresh();
+    homeScreen(this, this.hooks);
+  }
+  /** Brings the chosen card into view. */
+  reveal() {
+    const on =
+      this.root.querySelector('.cards input:checked') ?? this.root.querySelector('.stage[data-first]');
+    (on?.closest('label') ?? on)?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
 
-  /** Roll a new map, or type the number of one a friend has raced. */
-  private roller() {
-    const offer = (id: TrackId) => {
-      this.rolled = this.choice.track = id;
-      this.hooks.onTrack();
-      const at = this.root.querySelector('.panel')?.scrollTop ?? 0;
-      this.main();
-      this.root.querySelector('.panel')!.scrollTop = at;
-    };
-    const number = el('input', {
-      type: 'number',
-      inputmode: 'numeric',
-      min: 0,
-      max: MAX_SEED,
-      value: seedOf(this.rolled),
-      onchange: (e: Event) => {
-        const n = Math.round(+(e.target as HTMLInputElement).value);
-        if (n >= 0 && n <= MAX_SEED) offer(randomId(n));
-      },
-    });
-    return el(
-      'div',
-      { class: 'roller' },
-      el('button', { type: 'button', onclick: () => offer(randomId()) }, 'New random map'),
-      el('label', {}, 'Map number', number),
-    );
-  }
   /** Pick a random map from outside the menu, such as from the results. */
   useRandom(id = randomId()) {
     this.rolled = this.choice.track = id;
@@ -489,7 +319,9 @@ export class Menu {
     title: () => string,
     lines: string[],
     rows: () => ResultRow[],
-    on?: { label: string; go: () => void; leave: boolean },
+    /** The first is what most players want next. */
+    actions: ResultAction[],
+    extra?: Node,
   ) {
     const body = el('tbody');
     const head = el('h2');
@@ -514,31 +346,23 @@ export class Menu {
         'div',
         { class: 'panel' },
         head,
+        ...(extra ? [extra] : []),
         ...lines.map((l) => el('p', { class: 'note' }, l)),
         el('table', {}, body),
         el(
           'div',
           { class: 'actions' },
-          on
-            ? el('button', { class: 'go', 'data-first': true, onclick: on.go }, on.label)
-            : el(
-                'button',
-                { class: 'go', 'data-first': true, onclick: () => this.hooks.onRestart() },
-                'Go again',
-              ),
-          !on &&
-            seedOf(this.choice.track) !== null &&
+          ...actions.map(({ label, go }, i) =>
             el(
               'button',
               {
-                onclick: () => {
-                  this.useRandom();
-                  this.hooks.onRestart();
-                },
+                class: i ? '' : 'go',
+                'data-first': !i,
+                onclick: (e: Event) => go(e.currentTarget as HTMLElement),
               },
-              'Next random map',
+              label,
             ),
-          (!on || on.leave) && el('button', { onclick: () => this.hooks.onQuit() }, on ? 'Leave' : 'Menu'),
+          ),
         ),
       ),
     );

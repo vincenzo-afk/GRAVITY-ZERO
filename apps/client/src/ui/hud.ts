@@ -13,6 +13,8 @@ export interface HudState {
   aimX: number;
   aimY: number;
   best?: number;
+  /** A lap somebody dared the player to beat. */
+  beat?: number;
   rushLeft?: number;
 }
 
@@ -280,7 +282,9 @@ export class Hud {
       laps > 0 ? `Lap ${Math.min(laps, me.progress.lap + 1)} of ${laps}` : `Lap ${me.progress.lap + 1}`,
     );
     const last = me.progress.lapTimes.at(-1);
-    t.split.set(`${last ? `Last ${formatTime(last)}   ` : ''}${s.best ? `Best ${formatTime(s.best)}` : ''}`);
+    t.split.set(
+      `${last ? `Last ${formatTime(last)}   ` : ''}${s.beat ? `Beat ${formatTime(s.beat)}` : s.best ? `Best ${formatTime(s.best)}` : ''}`,
+    );
     if (s.mode === 'race') {
       const place = sim.order().indexOf(me) + 1;
       if (place !== this.place) {
@@ -421,6 +425,12 @@ export class Hud {
   onSay: () => void = () => {};
   private wrong = 0;
   private count = '';
+  /** Names the place while the lights count down. */
+  introduce(name: string, about: string) {
+    const card = el('div', { class: 'intro' }, el('b', {}, name), el('span', {}, about));
+    this.t.big.node.before(card);
+    setTimeout(() => card.remove(), 3400);
+  }
   countdown(text: string) {
     if (text === this.count) return;
     this.count = text;

@@ -1,5 +1,5 @@
 import { defaultStyle, sanitizeStyle, VEHICLES, type CraftStyle } from '@gz/config';
-import { readCareer, type Cup, type GhostLap } from '@gz/game-core';
+import { readCareer, readStars, type Cup, type GhostLap, type RaceLength } from '@gz/game-core';
 import { seedOf, type TrackId } from '@gz/tracks';
 import { defaultTouch, sanitizeTouch } from './input/layout';
 import { portal } from './portal';
@@ -83,6 +83,7 @@ export interface Settings {
   assist: boolean;
   /** Show what other drivers say. */
   banter: boolean;
+  raceLength: RaceLength;
   vehicle: string;
   style: CraftStyle;
   /** Shown to other players. */
@@ -113,6 +114,7 @@ const defaults = (): Settings => ({
   bloom: true,
   assist: true,
   banter: true,
+  raceLength: 'full',
   vehicle: 'kestrel',
   style: defaultStyle(),
   name: '',
@@ -160,6 +162,7 @@ export const settings: Settings = {
   pad: { ...base.pad, ...saved?.pad },
 };
 settings.style = sanitizeStyle(settings.style);
+if (settings.raceLength !== 'sprint') settings.raceLength = 'full';
 if (!VEHICLES.some((v) => v.id === settings.vehicle)) settings.vehicle = base.vehicle;
 export const saveSettings = () => write('gz.settings', settings);
 
@@ -243,6 +246,18 @@ export const raced = () =>
     .map((k) => k.slice(7) as TrackId)
     .filter((id) => seedOf(id) !== null)
     .slice(-6);
+
+/** Random maps grew longer in this edition of them, so times from the old ones mean nothing now. */
+const MAPS = 2;
+if (read('gz.maps') !== MAPS) {
+  for (const k of savedKeys())
+    if (k.startsWith('gz.rec.random-') || k.startsWith('gz.ghost.random-')) portal.store.remove(k);
+  write('gz.maps', MAPS);
+}
+
+/** Stars won in the stages. */
+export const stars = readStars(read('gz.stars'));
+export const saveStars = () => records.enabled && write('gz.stars', stars);
 
 export const career = readCareer(read('gz.career'));
 export const saveCareer = () => records.enabled && write('gz.career', career);
