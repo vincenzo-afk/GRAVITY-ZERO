@@ -371,3 +371,10 @@ export function themeFor(id: string): Theme {
   const all = Object.values(THEMES);
   return all[Math.floor(seed / 3) % all.length];
 }
+
+/** The sky of a place as a background for its card. */
+export function backdrop(id: string): string {
+  const t = themeFor(id);
+  const [top, low] = t.space ? [t.zenith, t.space[0]] : [t.zenith, t.horizon];
+  return `--sky:linear-gradient(${top},${low})`;
+}
