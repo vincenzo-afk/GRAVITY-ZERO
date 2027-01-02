@@ -29,6 +29,7 @@ import { device, gpu } from './device';
 import { InputManager } from './input/input';
 import { multiplayer, Online, type Start } from './net';
 import { portal } from './portal';
+import { rate } from './power';
 import { Renderer } from './rendering/renderer';
 import { standing } from './rendering/world';
 import { Session, type Outcome } from './session';
@@ -80,6 +81,12 @@ async function boot() {
         : 'The graphics card stopped drawing. Reload the page to go on.',
     );
   };
+  renderer.onMended = (again) =>
+    session?.announce(
+      again
+        ? 'The picture broke again. Restart the race for simpler graphics.'
+        : 'The picture broke, so some effects are off now.',
+    );
   const chase = new ChaseCamera();
   const audio = new AudioEngine();
   portal.onMute = () => audio.applyVolume();
@@ -420,7 +427,8 @@ async function boot() {
     audio.suspend(false);
     menu.main();
   };
-  const look = () => [settings.quality, settings.resolution, settings.fps, settings.bloom].join();
+  const look = () =>
+    [settings.quality, settings.resolution, settings.fps, settings.bloom, settings.power].join();
   let drawn = look();
   const menu = new Menu(menuRoot, {
     onStart: () => {
@@ -461,7 +469,7 @@ async function boot() {
   /** Show the room, with its track running behind it. */
   const lobby = () => {
     if (!net?.room) return;
-    // Matchmaking is over in seconds, too short to build its track behind the menu.
+    // Matchmaking is soon over, too short to build its track behind the menu.
     const matching = net.room.open;
     const fresh = state !== 'menu' || race !== null || (!matching && menu.choice.track !== trackOf(net));
     state = 'menu';
@@ -542,7 +550,7 @@ async function boot() {
       join('', why);
     };
   };
-  /** Matchmaking: a few seconds to find other players, then a race whoever is there. */
+  /** Matchmaking: twenty seconds to find other players, then a race whoever is there. */
   const search = () => {
     const racing = race !== null;
     if (racing) {
@@ -693,9 +701,12 @@ async function boot() {
   };
   const frame = (now: number) => {
     listen(now);
-    if (settings.fps) {
+    const racing = state === 'run' || state === 'load';
+    const most = (renderer.cap = rate(racing, renderer.tired));
+    // A screen that is no faster than the limit needs no counting, which could only drop pictures.
+    if (most && (!gpu.hz || most < gpu.hz * 0.95)) {
       // Leave pictures out evenly. Screens are never quite on time, so a little early counts.
-      const gap = 1000 / settings.fps;
+      const gap = 1000 / most;
       if (now < due - gap * 0.1) return void requestAnimationFrame(frame);
       due = now - due > gap ? now + gap : due + gap;
     }
@@ -723,6 +734,7 @@ async function boot() {
     if (state === 'paused' && now - painted < 400) return void requestAnimationFrame(frame);
     painted = now;
     if (renderer.tooSlow && state === 'menu') open(true);
+    renderer.watching = state === 'run' && !menuShow;
     renderer.speed = session.me.car.speed;
     renderer.warp = session.warp;
     renderer.render(session.scene, chase.camera, ms);

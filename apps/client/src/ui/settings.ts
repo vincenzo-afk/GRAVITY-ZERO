@@ -20,6 +20,7 @@ import {
   type Quality,
   type Resolution,
   type Settings,
+  type Power,
 } from '../settings';
 import { el } from './dom';
 import type { Menu, MenuHooks } from './menu';
@@ -223,6 +224,21 @@ export function settingsScreen(menu: Menu, hooks: MenuHooks, back: () => void) {
             (v) => (settings.fps = +v),
           ),
           s.check('Bloom', 'bloom', 'Glow around bright lights'),
+          choice(
+            'Battery',
+            {
+              auto: 'Saves on phones, and on laptops that are not plugged in',
+              save: 'Cooler and longer: up to 60 FPS, a softer picture and no bloom',
+              full: 'Everything the device can do, whatever it costs',
+            }[settings.power],
+            [
+              ['auto', 'Automatic'],
+              ['save', 'Save battery'],
+              ['full', 'Full power'],
+            ],
+            settings.power,
+            (v) => (settings.power = v as Power),
+          ),
           document.fullscreenEnabled &&
             !portal.ownFullScreen &&
             el(

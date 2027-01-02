@@ -67,6 +67,8 @@ export const padName = (n: number) => (n < 0 ? 'Not set' : (PAD_NAMES[n] ?? `But
 export type Quality = 'auto' | 'low' | 'medium' | 'high';
 /** Automatic follows the frame rate, `screen` draws every pixel there is, and a number is that many lines. */
 export type Resolution = 'auto' | 'screen' | 720 | 1080 | 1440 | 2160 | 4320;
+/** Automatic saves on phones, and on computers that run on their battery. */
+export type Power = 'auto' | 'save' | 'full';
 /** Most pictures a second. 0 follows the screen. */
 export const RATES = [0, 30, 60, 90, 120] as const;
 export interface Settings {
@@ -84,6 +86,7 @@ export interface Settings {
   fps: number;
   showFps: boolean;
   bloom: boolean;
+  power: Power;
   /** Save the craft from falls that are otherwise certain. */
   assist: boolean;
   /** Show what other drivers say. */
@@ -118,6 +121,7 @@ const defaults = (): Settings => ({
   fps: 0,
   showFps: false,
   bloom: true,
+  power: 'auto',
   assist: true,
   banter: true,
   raceLength: 'full',
@@ -177,6 +181,7 @@ if (
 )
   settings.resolution = 'auto';
 if (!(RATES as readonly number[]).includes(settings.fps)) settings.fps = 0;
+if (!['auto', 'save', 'full'].includes(settings.power)) settings.power = 'auto';
 if (settings.raceLength !== 'sprint') settings.raceLength = 'full';
 if (!VEHICLES.some((v) => v.id === settings.vehicle)) settings.vehicle = base.vehicle;
 export const saveSettings = () => write('gz.settings', settings);
