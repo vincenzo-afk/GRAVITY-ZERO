@@ -1,6 +1,8 @@
 package io.github.vincenzoafk.gravityzero;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
@@ -58,10 +60,19 @@ public class MainActivity extends Activity {
       }
     }
 
-    /** The game has no links out, so nothing may take the page elsewhere. */
+    /** Nothing may take the page elsewhere. The project's own page opens in the browser. */
     @Override
     public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-      return !HOST.equals(request.getUrl().getHost());
+      Uri url = request.getUrl();
+      if (HOST.equals(url.getHost())) return false;
+      if ("https".equals(url.getScheme()) && "github.com".equals(url.getHost())) {
+        try {
+          startActivity(new Intent(Intent.ACTION_VIEW, url));
+        } catch (ActivityNotFoundException e) {
+          // No browser on this device. There is nothing better to do than stay in the game.
+        }
+      }
+      return true;
     }
   }
 
